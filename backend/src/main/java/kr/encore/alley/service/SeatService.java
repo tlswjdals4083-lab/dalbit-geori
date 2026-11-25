@@ -113,9 +113,9 @@ public class SeatService {
     if (pre && holds.existsByEventIdAndDeviceIdAndPreHoldTrueAndStatus(e.id, device, "expired"))
       throw ApiException.conflict("PREHOLD_BLOCKED", "출발 확인을 안 한 적이 있어서 오늘은 미리 맡을 수 없어요. 행사가 끝나면 맡아 주세요");
     if (partySize < 1 || partySize > 8) throw ApiException.bad("BAD_PARTY_SIZE", "인원은 1~8명이에요");
-    requireNoActiveHold(e, device, now);
     Store s = store(storeId);
     StoreDay d = days.lock(e.id, storeId).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "오늘 참여하지 않는 가게예요"));
+    requireNoActiveHold(e, device, now); // 잠근 뒤에 봐야 두 번 눌러도 하나만 생긴다
     if (!open(s, d, now)) throw ApiException.conflict("STORE_NOT_ACCEPTING", "지금은 손님을 받지 않아요");
     if (available(e, d, now) <= 0) {
       act(e, now, "hold_rejected", storeId, device);
@@ -180,10 +180,10 @@ public class SeatService {
   public QueueEntry joinQueue(Event e, String device, Long storeId, int partySize) {
     consents.requireCitizen(device);
     LocalDateTime now = EventService.now(e);
-    queue.findFirstByEventIdAndDeviceIdAndStatusInOrderByIdDesc(e.id, device, ACTIVE_QUEUE)
-        .ifPresent(q -> { throw ApiException.conflict("QUEUE_EXISTS", "이미 다른 가게 줄에 서 있어요"); });
     Store s = store(storeId);
     StoreDay d = days.lock(e.id, storeId).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "오늘 참여하지 않는 가게예요"));
+    queue.findFirstByEventIdAndDeviceIdAndStatusInOrderByIdDesc(e.id, device, ACTIVE_QUEUE)
+        .ifPresent(q -> { throw ApiException.conflict("QUEUE_EXISTS", "이미 다른 가게 줄에 서 있어요"); });
     if (!open(s, d, now) || !d.queueOpen) throw ApiException.conflict("QUEUE_CLOSED", "지금은 대기를 받지 않아요");
     if (partySize < 1 || partySize > 8) throw ApiException.bad("BAD_PARTY_SIZE", "인원은 1~8명이에요");
     requireNoActiveHold(e, device, now);
