@@ -75,7 +75,8 @@ public class AdminApi {
     long exp;
     try { exp = Long.parseLong(p[0]); } catch (NumberFormatException ex) { throw denied; }
     if (exp < Instant.now().getEpochSecond()) throw denied;
-    String loginId = new String(Base64.getUrlDecoder().decode(p[1]), java.nio.charset.StandardCharsets.UTF_8);
+    String loginId;
+    try { loginId = new String(Base64.getUrlDecoder().decode(p[1]), java.nio.charset.StandardCharsets.UTF_8); } catch (IllegalArgumentException ex) { throw denied; }
     AdminUser a = admins.findByLoginId(loginId).orElseThrow(() -> denied);
     if (!java.security.MessageDigest.isEqual(sign(a, p[0] + "." + p[1]).getBytes(), p[2].getBytes())) throw denied;
     return a.name;
@@ -98,10 +99,25 @@ public class AdminApi {
 
   public record LoginReq(String loginId, String password) {}
 
+  /** 아이디별 연속 실패: 5번 틀리면 5분 동안 막는다(공개 서버에서 비밀번호 맞히기 방지). */
+  private final java.util.concurrent.ConcurrentHashMap<String, long[]> fails = new java.util.concurrent.ConcurrentHashMap<>();
+  static final int MAX_FAILS = 5;
+  static final long LOCK_SEC = 300;
+
   @PostMapping("/auth/login")
   public Map<String, Object> login(@RequestBody LoginReq req) {
-    AdminUser a = admins.findByLoginId(req.loginId()).filter(x -> bcrypt.matches(req.password(), x.passwordHash))
-        .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "LOGIN_FAILED", "아이디나 비밀번호가 맞지 않아요"));
+    String id = req.loginId() == null ? "" : req.loginId().strip();
+    long nowSec = Instant.now().getEpochSecond();
+    long[] f = fails.get(id); // [실패 횟수, 마지막 실패 시각]
+    if (f != null && f[0] >= MAX_FAILS && nowSec - f[1] < LOCK_SEC)
+      throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_LOCKED", "여러 번 틀려서 5분 동안 로그인을 막았어요. 잠시 뒤 다시 해 주세요");
+    AdminUser a = admins.findByLoginId(id).filter(x -> req.password() != null && bcrypt.matches(req.password(), x.passwordHash)).orElse(null);
+    if (a == null) {
+      if (fails.size() > 10_000) fails.clear(); // 아무 아이디나 넣어 메모리를 채우는 것 방지
+      fails.compute(id, (k, v) -> v == null || nowSec - v[1] >= LOCK_SEC ? new long[] {1, nowSec} : new long[] {v[0] + 1, nowSec});
+      throw new ApiException(HttpStatus.UNAUTHORIZED, "LOGIN_FAILED", "아이디나 비밀번호가 맞지 않아요");
+    }
+    fails.remove(id);
     Instant exp = Instant.now().plus(Duration.ofHours(8));
     String body = exp.getEpochSecond() + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(a.loginId.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     String token = body + "." + sign(a, body);
