@@ -1,4 +1,4 @@
-import { Component, StrictMode } from 'react'
+import { Component, StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import 'leaflet/dist/leaflet.css'
@@ -15,12 +15,13 @@ import SeoulEvents from './citizen/SeoulEvents.jsx'
 import StoreDetail from './citizen/StoreDetail.jsx'
 import HoldPage from './citizen/HoldPage.jsx'
 import QueuePage from './citizen/QueuePage.jsx'
-import Merchant from './merchant/Merchant.jsx'
-import Owner from './merchant/Owner.jsx'
-import AdminLogin from './admin/AdminLogin.jsx'
-import Dashboard from './admin/Dashboard.jsx'
-import Sites from './admin/Sites.jsx'
-import Stores from './admin/Stores.jsx'
+// 사장님·행정 화면은 손님 휴대폰이 처음에 받지 않게 따로 나눠 필요할 때 받는다
+const Merchant = lazy(() => import('./merchant/Merchant.jsx'))
+const Owner = lazy(() => import('./merchant/Owner.jsx'))
+const AdminLogin = lazy(() => import('./admin/AdminLogin.jsx'))
+const Dashboard = lazy(() => import('./admin/Dashboard.jsx'))
+const Sites = lazy(() => import('./admin/Sites.jsx'))
+const Stores = lazy(() => import('./admin/Stores.jsx'))
 
 /** 화면을 그리다 오류가 나도 하얀 화면 대신 안내와 다시 불러오기 버튼을 보여 준다 */
 class Crash extends Component {
@@ -44,6 +45,7 @@ createRoot(document.getElementById('root')).render(
     <Crash>
     <BrowserRouter>
       <EventProvider>
+        <Suspense fallback={<p className="pad sub">불러오는 중이에요</p>}>
         <Routes>
           <Route path="/" element={<Start />} />
           <Route path="/consent" element={<Consent />} />
@@ -68,6 +70,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/admin/stores" element={<Stores />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </EventProvider>
     </BrowserRouter>
     </Crash>
