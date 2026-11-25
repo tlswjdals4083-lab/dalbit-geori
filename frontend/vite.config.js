@@ -25,6 +25,7 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true,
         runtimeCaching: [],
+        importScripts: ['push-sw.js'], // 웹 푸시 받기(public/push-sw.js)
       },
     }),
   ],

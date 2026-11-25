@@ -25,9 +25,11 @@ public class EventService {
   private final ActivityRepo acts;
   private final ActionLogRepo actionLogs;
   private final SeatService seats;
+  private final PushService push;
 
   public EventService(EventRepo events, StoreDayRepo days, HoldRepo holds, QueueRepo queue,
-      TripRepo trips, ActivityRepo acts, ActionLogRepo actionLogs, SeatService seats) {
+      TripRepo trips, ActivityRepo acts, ActionLogRepo actionLogs, SeatService seats, PushService push) {
+    this.push = push;
     this.events = events;
     this.days = days;
     this.holds = holds;
@@ -110,6 +112,7 @@ public class EventService {
         queue.deleteByEventId(e.id);
         trips.deleteByEventId(e.id);
         acts.deleteByEventId(e.id);
+        push.resetEvent(e.id);
         for (StoreDay d : days.findByEventId(e.id)) {
           d.pausedUntil = null;
           if (d.repliedFreeTables >= 0) d.freeTables = d.repliedFreeTables;
@@ -177,6 +180,7 @@ public class EventService {
         now = e.simAnchorVirtual;
       }
       seats.tick(e, now);
+      push.tick(e, now);
     }
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { citizen, mmss, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
+import PushOptIn from './PushOptIn.jsx'
 import { IconBack } from '../icons.jsx'
 import RouteMap, { RouteSummary, useRoute, useMyPosition, useStoreGeo, useTrip } from './RouteMap.jsx'
 
@@ -91,6 +92,7 @@ export default function QueuePage() {
       <main className="pad stack" style={{ '--gap': '10px' }}>
         <RouteMap route={route} start={start} store={geo} height={220} />
         <RouteSummary route={route} start={start} />
+        {!offered && <PushOptIn eventId={ev.eventId} text="내 차례가 되면 알림 받기" />}
         {!offered && (
           <p className="small sub">
             {q.teamsAhead === 0 ? '다음 차례예요. ' : ''}자리가 나면 이 화면이 바로 바뀌고, 수락하면 {q.holdMinutes ?? 10}분 동안 맡아 둬요.{' '}

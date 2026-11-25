@@ -61,6 +61,7 @@ const citizenHeaders = () => ({ 'X-Device-Id': deviceId() })
 export const citizen = {
   get: (p) => request('GET', p, undefined, citizenHeaders()),
   post: (p, b = {}) => request('POST', p, b, citizenHeaders()),
+  put: (p, b = {}) => request('PUT', p, b, citizenHeaders()),
   del: (p) => request('DELETE', p, undefined, citizenHeaders()),
 }
 

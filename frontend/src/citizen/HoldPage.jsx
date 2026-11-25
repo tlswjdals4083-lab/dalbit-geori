@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { citizen, mmss, usePoll } from '../api.js'
 import { IconBack, IconGift } from '../icons.jsx'
 import { Phone, useEvent } from '../event.jsx'
+import PushOptIn from './PushOptIn.jsx'
 import { clock } from './parts.jsx'
 import RouteMap, { RouteSummary, useRoute, useMyPosition, useStoreGeo, useTrip } from './RouteMap.jsx'
 
@@ -184,6 +185,7 @@ export default function HoldPage() {
         <p style={{ fontSize: 16 }}>{h.where}</p>
         {h.benefit && <span className="benefitline"><IconGift size={15} /><b>오늘만</b><span>{h.benefit}</span></span>}
         {!waitingEnd && !needDepart && <p className="small sub">가게 계산대의 QR을 찍으면 자리가 확정돼요.</p>}
+        {waitingEnd && <PushOptIn eventId={ev.eventId} text="행사가 끝나면 출발 알림 받기" />}
         {error && <p className="error" role="alert">{error}</p>}
       </main>
       <footer className="foot">

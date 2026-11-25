@@ -39,9 +39,11 @@ public class SeatService {
   private final StoreRepo stores;
   private final ActivityRepo acts;
   private final ConsentService consents;
+  private final PushService push;
 
   public SeatService(StoreDayRepo days, HoldRepo holds, QueueRepo queue, StoreRepo stores,
-      ActivityRepo acts, ConsentService consents) {
+      ActivityRepo acts, ConsentService consents, PushService push) {
+    this.push = push;
     this.days = days;
     this.holds = holds;
     this.queue = queue;
@@ -258,6 +260,7 @@ public class SeatService {
         first.status = "offered";
         first.offerExpiresAt = now.plusMinutes(OFFER_MIN);
         queue.flush();
+        push.notifyDevice(e.id, first.deviceId, "내 차례예요", s.name + " 자리가 났어요. " + OFFER_MIN + "분 안에 수락해 주세요", "/queue");
       }
     }
   }

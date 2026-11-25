@@ -6,6 +6,7 @@ import { IconAlert, IconSun, IconTrain } from '../icons.jsx'
 import { StoreRow, clock } from './parts.jsx'
 import { CongestionMap } from './Congestion.jsx'
 import { useInstall } from '../install.js'
+import PushOptIn from './PushOptIn.jsx'
 
 // 첫 화면: 집 방향 + 식당 목록.
 // 집 방향을 정하기 전에는 행사장 주변 식당, 정한 뒤에는 집 가는 길(출발역 근처 + 내리는 역 근처) 식당.
@@ -76,6 +77,7 @@ export default function Home() {
             <span className="btn small" style={{ width: 'auto', height: 36 }}>정하기</span>
           )}
         </Link>
+        {ev && !ev.ended && <div style={{ paddingTop: 8 }}><PushOptIn eventId={ev.eventId} /></div>}
       </div>
 
       <div style={{ padding: '4px 20px 8px' }}>

@@ -20,6 +20,18 @@ public final class Repos {
 
   public interface StationRepo extends JpaRepository<Station, Long> {}
 
+  public interface SettingRepo extends JpaRepository<Setting, String> {}
+
+  public interface PushSubRepo extends JpaRepository<PushSub, Long> {
+    Optional<PushSub> findFirstByEventIdAndDeviceId(Long eventId, String deviceId);
+
+    List<PushSub> findByEventIdAndEndNotifiedFalse(Long eventId);
+
+    List<PushSub> findByEventId(Long eventId);
+
+    void deleteByDeviceId(String deviceId);
+  }
+
   public interface StoreRepo extends JpaRepository<Store, Long> {
     List<Store> findAllByOrderByNameAsc();
   }
