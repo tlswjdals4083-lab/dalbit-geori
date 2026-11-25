@@ -37,7 +37,14 @@ export default function Home() {
   const open = dealOnly ? all.filter((s) => s.benefit) : all
   const closed = list?.filter((s) => s.status === 'closed') ?? []
   const near = open.filter((s) => !s.nearHome)
-  const home = open.filter((s) => s.nearHome)
+  // 집 가는 길 가게를 역별로(가는 순서: 갈아타는 역 → 내리는 역)
+  const stops = []
+  open.filter((s) => s.nearHome).sort((a, b) => a.stopIndex - b.stopIndex).forEach((s) => {
+    const g = stops.find((x) => x.stop === s.stop)
+    if (g) g.items.push(s)
+    else stops.push({ stop: s.stop, along: s.along, items: [s] })
+  })
+  const homeCount = stops.reduce((n, g) => n + g.items.length, 0)
 
   return (
     <Phone tabs>
@@ -85,7 +92,7 @@ export default function Home() {
       </div>
 
       <main>
-        <h2 className="listhead">{trip ? '집 가는 길 식당' : '행사장 주변 식당'} {list && <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{open.length}</span>}</h2>
+        <h2 className="listhead">행사장 주변 식당 {list && <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{near.length}</span>}</h2>
         {!list && <p className="pad sub">식당을 불러오는 중이에요</p>}
         {dealCount > 0 && (
           <div className="chips" style={{ borderBottom: 0, paddingTop: 4 }}>
@@ -93,11 +100,20 @@ export default function Home() {
             <button className={'chiptab deal' + (dealOnly ? ' on' : '')} onClick={() => setDealOnly(true)}>오늘만 혜택 {dealCount}</button>
           </div>
         )}
-        {list && open.length === 0 && <p className="pad sub">지금 손님을 받는 식당이 없어요.</p>}
-        {trip && near.length > 0 && home.length > 0 && <p className="listsub">여의도역 근처</p>}
+        {list && near.length === 0 && <p className="pad sub">행사장 주변에는 지금 손님을 받는 식당이 없어요.</p>}
         {near.map((s) => <StoreRow key={s.storeId} s={s} />)}
-        {home.length > 0 && <p className="listsub">{trip.destination.name}역 근처</p>}
-        {home.map((s) => <StoreRow key={s.storeId} s={s} />)}
+        {trip && list && (
+          <>
+            <h2 className="listhead" style={{ marginTop: 16 }}>집 가는 길 식당 <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{homeCount}</span></h2>
+            {homeCount === 0 && <p className="pad sub">{trip.destination.name}역 가는 길에는 아직 참여 가게가 없어요.</p>}
+            {stops.map((g) => (
+              <div key={g.stop}>
+                <p className="listsub">{g.stop}역 근처{g.along === 'home' ? ', 내리는 역' : ', 갈아타는 역'}</p>
+                {g.items.map((s) => <StoreRow key={s.storeId} s={s} />)}
+              </div>
+            ))}
+          </>
+        )}
         {closed.length > 0 && (
           <button className="foldbtn" onClick={() => setShowClosed(!showClosed)} aria-expanded={showClosed}>
             오늘 쉬는 곳 {closed.length}곳 {showClosed ? '접기' : '보기'}

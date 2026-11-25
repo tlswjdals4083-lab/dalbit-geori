@@ -29,8 +29,11 @@ public class StationCatalogSync {
   private final EventRepo events;
   private final SubwayRouteService subway;
   private final LastTrainService lastTrains;
+  private final RouteStoreSeeder routeStores;
 
-  public StationCatalogSync(StationRepo stations, EventRepo events, SubwayRouteService subway, LastTrainService lastTrains) {
+  public StationCatalogSync(StationRepo stations, EventRepo events, SubwayRouteService subway, LastTrainService lastTrains,
+      RouteStoreSeeder routeStores) {
+    this.routeStores = routeStores;
     this.lastTrains = lastTrains;
     this.stations = stations;
     this.events = events;
@@ -82,6 +85,7 @@ public class StationCatalogSync {
         added++;
       }
       if (added > 0) log.info("집 방향 역을 {}곳 더했어요(서울시 지하철역 정보)", added);
+      routeStores.ensure(); // 역이 다 들어온 뒤에 집 가는 길 시연 가게를 둔다
       syncLastTrains(e, origin);
     } catch (Exception ex) {
       log.warn("역 목록을 늘리지 못했어요: {}", ex.getMessage());

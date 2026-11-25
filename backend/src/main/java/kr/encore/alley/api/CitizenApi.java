@@ -384,13 +384,17 @@ public class CitizenApi {
     double[] board = myTrip.filter(t -> t.boardLat != null).map(t -> new double[] {t.boardLat, t.boardLng})
         .orElseGet(() -> myTrip.map(t -> "fastest".equals(t.routeKind)).orElse(false) ? new double[] {origin.lat, origin.lng}
             : new double[] {(double) CALM_BOARD.get("lat"), (double) CALM_BOARD.get("lng")});
+    List<Station> allStations = stations.findAll();
     Map<Long, String> stationNames = new HashMap<>();
-    stations.findAll().forEach(s -> stationNames.put(s.id, s.name));
+    allStations.forEach(s -> stationNames.put(s.id, s.name));
+    // 집 가는 길: 갈아타는 역들과 내리는 역(가는 순서대로)
+    List<String> stops = dest.map(d -> routeStops(myTrip.map(t -> t.boardName).orElse(origin.name), board, d, origin)).orElse(List.of());
     List<Map<String, Object>> out = new ArrayList<>();
     for (Store s : stores.findAll()) {
       if (!s.active || !"verified".equals(s.verifyStatus)) continue; // 인증 전 가게는 손님에게 안 보임
       boolean atOrigin = Objects.equals(s.stationId, e.originStationId);
-      boolean atHome = dest.isPresent() && Objects.equals(s.stationId, dest.get().id);
+      int stop = atOrigin ? -1 : stopIndex(s, stops, stationNames, allStations);
+      boolean atHome = stop >= 0;
       if (!atOrigin && !atHome) continue;
       if (atOrigin && dest.isPresent()
           && segmentMeters(s.lat, s.lng, e.venueLat, e.venueLng, board[0], board[1]) > ON_PATH_M
@@ -404,8 +408,9 @@ public class CitizenApi {
       String status = !open ? "closed" : avail > 0 ? "open" : d.queueOpen ? "queue" : "closed";
       boolean crowded = "open".equals(status) && e.endedAt != null
           && RecommendService.crowded(acts.recentViewers(e.id, s.id, now.minusMinutes(RecommendService.VIEW_WINDOW_MIN), dev), avail);
-      Station near = atHome ? dest.get() : origin;
-      long meters = Math.round(Util.meters(near.lat, near.lng, s.lat, s.lng));
+      String stopName = atHome ? stops.get(stop) : origin.name;
+      long meters = Math.round(allStations.stream().filter(st -> st.name.equals(stopName))
+          .mapToDouble(st -> Util.meters(st.lat, st.lng, s.lat, s.lng)).min().orElse(0));
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("storeId", s.id);
       m.put("name", s.name);
@@ -413,7 +418,11 @@ public class CitizenApi {
       m.put("group", g);
       m.put("photo", firstPhoto(s));
       m.put("nearHome", atHome);
-      m.put("where", (atHome ? "내리는 역 " : "") + Util.exitLabel(stationNames.get(s.stationId), s.exitName));
+      // along: venue(행사장 주변) / transfer(갈아타는 역) / home(내리는 역), stop: 그 역 이름, stopIndex: 가는 순서
+      m.put("along", !atHome ? "venue" : stop == stops.size() - 1 ? "home" : "transfer");
+      m.put("stop", stopName);
+      m.put("stopIndex", stop);
+      m.put("where", Util.exitLabel(stopName, s.exitName));
       m.put("distanceM", meters);
       m.put("walkMin", s.walkMin);
       m.put("status", status);
@@ -430,7 +439,7 @@ public class CitizenApi {
       out.add(m);
     }
     out.sort(Comparator.comparingInt(CitizenApi::listRank)
-        .thenComparing(m -> (Boolean) m.get("nearHome"))
+        .thenComparingInt(m -> (int) m.get("stopIndex"))
         .thenComparingLong(m -> (long) m.get("distanceM")));
     if (recordExposure && e.endedAt != null && Util.isUuid(dev)) {
       LocalDateTime since = now.minusMinutes(RecommendService.VIEW_WINDOW_MIN);
@@ -442,6 +451,30 @@ public class CitizenApi {
       });
     }
     return out;
+  }
+
+  /** 집 가는 길 역 근처로 보는 거리(m) */
+  static final double STOP_NEAR_M = 600;
+
+  /** 타는 역에서 내리는 역까지 갈아타는 역들과 내리는 역 이름(가는 순서). 경로를 못 찾으면 내리는 역만. */
+  List<String> routeStops(String boardName, double[] board, Station dest, Station origin) {
+    List<String> out = new ArrayList<>();
+    SubwayRouteService.Route r = lastTrains.preferredRoute(boardName, board[0], board[1], dest.name, dest.lat, dest.lng);
+    List<LastTrainService.Leg> legs = LastTrainService.legs(r.segments());
+    for (int i = 1; i < legs.size(); i++) out.add(legs.get(i).from());
+    out.add(dest.name);
+    out.removeIf(n -> n.equals(origin.name) || n.equals(boardName));
+    return out.stream().distinct().toList();
+  }
+
+  /** 가게가 집 가는 길 몇 번째 역 근처인지(그 역에 붙은 가게이거나 600m 안). 아니면 -1 */
+  static int stopIndex(Store s, List<String> stops, Map<Long, String> stationNames, List<Station> all) {
+    String own = stationNames.get(s.stationId);
+    for (int i = stops.size() - 1; i >= 0; i--) { // 같은 가게가 두 역에 걸치면 집에 가까운 쪽
+      String n = stops.get(i);
+      if (n.equals(own) || all.stream().anyMatch(st -> st.name.equals(n) && Util.meters(st.lat, st.lng, s.lat, s.lng) <= STOP_NEAR_M)) return i;
+    }
+    return -1;
   }
 
   /** 바로 입장 0, 바로 입장이지만 붐빔 1, 대기 2, 쉼 3 */

@@ -1,0 +1,107 @@
+package kr.encore.alley.service;
+
+import java.time.LocalDateTime;
+import kr.encore.alley.common.Util;
+import kr.encore.alley.domain.*;
+import kr.encore.alley.domain.Repos.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 시연용 "집 가는 길" 가게. 여의도에서 많이 가는 귀가 방향의 역(갈아타는 역, 내리는 역) 근처에 가상 상호로 둔다.
+ * 역 목록(StationCatalogSync)이 다 들어온 뒤에 부르고, 이름이 같은 가게가 있으면 건너뛴다(여러 번 불러도 한 번만 생김).
+ */
+@Component
+public class RouteStoreSeeder {
+  private static final Logger log = LoggerFactory.getLogger(RouteStoreSeeder.class);
+
+  /** {역, 이름, 업종, 소개, 테이블, 빈 테이블, 혜택(없으면 null), 출구, 도보(분), 북쪽(m), 동쪽(m)} */
+  static final Object[][] ROWS = {
+    {"청량리", "청량리순댓국", "한식", "새벽까지 끓이는 순댓국", 8, 3, "행사 관람객 수육 반 접시 서비스", "2번 출구", 3, 120, 90},
+    {"청량리", "청량리포차", "포차", "역 앞 실내 포차, 늦게까지", 10, 4, null, "4번 출구", 4, -150, 110},
+    {"왕십리", "왕십리곱창", "고깃집", "소곱창과 볶음밥", 9, 2, "2인 이상 볶음밥 서비스", "6번 출구", 4, 160, -80},
+    {"왕십리", "왕십리호프", "호프", "생맥주와 감자튀김", 6, 3, null, "11번 출구", 3, -110, 140},
+    {"신도림", "신도림닭갈비", "닭갈비", "철판 닭갈비와 막국수", 8, 3, null, "1번 출구", 4, 140, 120},
+    {"신도림", "신도림분식", "분식", "떡볶이, 순대, 김밥", 4, 2, "음식 하나 서비스", "3번 출구", 3, -120, -90},
+    {"사당", "사당포차", "포차", "어묵탕과 계란말이", 8, 3, null, "10번 출구", 3, 130, -100},
+    {"사당", "사당국밥", "한식", "돼지국밥과 수육", 7, 2, "국밥 곱빼기 무료", "4번 출구", 4, -140, 130},
+    {"강남", "강남고깃집", "고깃집", "숯불 삼겹살", 10, 3, null, "11번 출구", 5, 180, 60},
+    {"강남", "강남술집", "술집", "안주가 많은 실내 술집", 8, 2, "첫 안주 10%", "10번 출구", 4, -160, -70},
+    {"홍대입구", "홍대포차", "포차", "골목 안 작은 포차", 6, 2, null, "9번 출구", 4, 150, -120},
+    {"홍대입구", "홍대분식", "분식", "늦게 여는 분식집", 4, 2, null, "8번 출구", 3, -100, 100},
+    {"건대입구", "건대양꼬치", "고깃집", "양꼬치와 꿔바로우", 9, 4, "꿔바로우 반값", "5번 출구", 4, 140, 110},
+    {"건대입구", "건대호프", "호프", "치킨과 생맥주", 7, 2, null, "2번 출구", 3, -120, -110},
+    {"노원", "노원호프", "호프", "동네 호프집", 6, 3, null, "1번 출구", 3, 120, 80},
+    {"노원", "노원감자탕", "한식", "24시간 감자탕", 8, 3, "볶음밥 서비스", "9번 출구", 4, -130, -90},
+    {"잠실", "잠실횟집", "횟집", "제철 회와 매운탕", 6, 2, null, "3번 출구", 5, 170, 90},
+    {"잠실", "잠실호프", "호프", "넓은 단체석", 10, 4, null, "8번 출구", 4, -140, 120},
+    {"종로3가", "종로포차", "포차", "익선동 골목 포차", 8, 3, "첫 주문 어묵탕 반값", "6번 출구", 3, 120, -80},
+    {"종로3가", "종로닭한마리", "한식", "닭한마리와 칼국수", 7, 2, null, "15번 출구", 4, -110, 120},
+    {"동대문", "동대문닭한마리", "한식", "골목 닭한마리", 8, 3, null, "9번 출구", 4, 130, 100},
+    {"합정", "합정이자카야", "술집", "꼬치와 하이볼", 6, 2, null, "7번 출구", 3, 110, -90},
+    {"신림", "신림순대타운", "한식", "백순대와 볶음", 10, 4, "2인 이상 음료수 서비스", "3번 출구", 4, 140, 100},
+    {"천호", "천호쭈꾸미", "한식", "매운 쭈꾸미볶음", 7, 2, null, "7번 출구", 4, -120, 110},
+    {"수유", "수유호프", "호프", "옛날 통닭과 생맥주", 6, 3, null, "4번 출구", 3, 120, -90},
+  };
+
+  private final EventRepo events;
+  private final StationRepo stations;
+  private final StoreRepo stores;
+  private final StoreDayRepo days;
+  private final boolean seedDemo;
+
+  public RouteStoreSeeder(EventRepo events, StationRepo stations, StoreRepo stores, StoreDayRepo days,
+      @Value("${app.seed-demo:true}") boolean seedDemo) {
+    this.events = events;
+    this.stations = stations;
+    this.stores = stores;
+    this.days = days;
+    this.seedDemo = seedDemo;
+  }
+
+  @Transactional
+  public void ensure() {
+    if (!seedDemo) return;
+    Event e = events.findFirstByOrderByIdAsc().orElse(null);
+    if (e == null || !"simulation".equals(e.mode)) return;
+    java.util.Set<String> have = new java.util.HashSet<>();
+    stores.findAll().forEach(s -> have.add(s.name));
+    java.util.List<Station> all = stations.findAll();
+    int made = 0;
+    for (Object[] r : ROWS) {
+      if (have.contains((String) r[1])) continue;
+      Station st = all.stream().filter(x -> x.name.equals(r[0])).findFirst().orElse(null);
+      if (st == null) continue;
+      Store s = new Store();
+      s.name = (String) r[1];
+      s.category = (String) r[2];
+      s.intro = (String) r[3];
+      s.tableCount = (int) r[4];
+      s.lastOrderMin = 1500; // 25:00
+      s.benefitText = (String) r[6];
+      s.stationId = st.id;
+      s.exitName = (String) r[7];
+      s.walkMin = (int) r[8];
+      s.lat = st.lat + (int) r[9] / 110540.0;
+      s.lng = st.lng + (int) r[10] / (111320.0 * Math.cos(Math.toRadians(st.lat)));
+      s.consentVersion = "2026.11";
+      s.avgPrice = 15000;
+      s.verifyStatus = "verified";
+      stores.save(s);
+      s.qrCode = Util.storeQr(s.id);
+      StoreDay d = new StoreDay();
+      d.eventId = e.id;
+      d.storeId = s.id;
+      d.reply = "accept";
+      d.repliedAt = LocalDateTime.of(2026, 9, 5, 20, 10);
+      d.freeTables = (int) r[5];
+      d.repliedFreeTables = d.freeTables;
+      days.save(d);
+      made++;
+    }
+    if (made > 0) log.info("집 가는 길 시연 가게 {}곳을 만들었어요", made);
+  }
+}
