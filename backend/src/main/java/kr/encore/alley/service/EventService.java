@@ -127,15 +127,15 @@ public class EventService {
   }
 
   /**
-   * 시연 중 행사가 끝나면 1배속으로 바꾼다. 출발 확인(5분)과 자리 맡기 시간을
-   * 실제 시간으로 보여 주려는 것(60배속이면 5분이 5초라 누를 수 없다).
+   * 시연 중 행사가 끝나면 60배속은 10배속으로 낮춘다(60배속이면 출발 확인 5분이 5초라 누를 수 없다).
+   * 10배속이면 5분이 30초라 누를 수 있고, 자리 맡기·대기 변화도 몇 분 안에 다 볼 수 있다. 1배속은 그대로 둔다.
    * 멈춘 채로 "행사 종료"를 눌러도 시계를 다시 움직인다. 멈춰 있으면 출발 확인 5분이 영영 줄지 않는다.
    */
   static void realTimeAfterEnd(Event e) {
     if (!"simulation".equals(e.mode) || e.simAnchorVirtual == null) return;
     e.simAnchorVirtual = now(e);
     e.simAnchorReal = Instant.now();
-    e.simSpeed = 1;
+    e.simSpeed = Math.min(e.simSpeed, 10);
     e.simPaused = false;
   }
 

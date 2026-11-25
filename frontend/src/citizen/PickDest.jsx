@@ -20,6 +20,13 @@ function FollowPick({ picked }) {
   return null
 }
 
+/** 두 지점 사이 거리(m), 서울 범위에서 쓰는 간이 계산 */
+function meters(a, b) {
+  const x = (b.lng - a.lng) * 88200, y = (b.lat - a.lat) * 111000
+  return Math.hypot(x, y)
+}
+const NEAR_M = 2000 // 누른 곳에서 이 거리 안의 역만 점으로 보여 준다
+
 function ClickCatcher({ onPick }) {
   useMapEvents({ click: (e) => onPick(e.latlng) })
   return null
@@ -71,6 +78,8 @@ export default function PickDest() {
     }
   }
 
+  const focus = pin ?? picked
+  const shown = focus ? stations.filter((s) => s.id === picked?.id || meters(focus, s) <= NEAR_M) : []
   const q = query.trim().replace(/역$/, '')
   const matches = q
     ? stations.filter((s) => s.name.includes(q)).sort((a, b) => (b.name.startsWith(q) - a.name.startsWith(q)) || a.name.length - b.name.length).slice(0, 8)
@@ -105,7 +114,7 @@ export default function PickDest() {
             <CongestionLayer zones={cong?.zones} />
             <ClickCatcher onPick={onMapPick} />
             <FollowPick picked={picked} />
-            {stations.map((s) => (
+            {shown.map((s) => (
               <CircleMarker key={s.id} center={[s.lat, s.lng]} radius={picked?.id === s.id ? 9 : s.estimated ? 3.5 : 6}
                 pathOptions={{ color: s.lineColor, fillColor: picked?.id === s.id ? '#C2410C' : '#fff', fillOpacity: 1, weight: s.estimated && picked?.id !== s.id ? 2 : 3 }}
                 eventHandlers={{ click: (e) => { e.originalEvent.stopPropagation(); setPin(null); setPicked(s) } }}>
@@ -120,7 +129,7 @@ export default function PickDest() {
         )}
       </div>
       <main className="pad stack" style={{ '--gap': '12px' }}>
-        {!picked && <p className="small sub">{error ?? '지도에서 집 근처를 눌러도 돼요. 누른 위치는 저장하지 않아요.'}</p>}
+        {!picked && <p className="small sub">{error ?? '지도에서 집 근처를 누르면 주변 역이 떠요. 누른 위치는 저장하지 않아요.'}</p>}
         {picked && (
           <>
             <div className="row">

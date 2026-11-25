@@ -42,7 +42,7 @@ export default function Home() {
     <Phone tabs>
       <header className="homebar">
         <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>앵콜골목</span>
-        <span className={'pill' + (ev?.ended ? ' hot' : '')}>{ev?.ended ? '행사 끝남' : `${ev?.scheduledEnd ?? ''} 종료 예정`}</span>
+        <span className={'pill' + (ev?.ended ? ' hot' : '')}>{ev ? `지금 ${clock(ev.nowText)}, ${ev.ended ? '행사 끝남' : `${ev.scheduledEnd} 종료 예정`}` : ''}</span>
       </header>
 
       {ev?.live && (

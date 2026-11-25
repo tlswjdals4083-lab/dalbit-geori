@@ -220,13 +220,24 @@ public class MerchantApi {
     StoreDay d = day(e, s);
     LocalDateTime now = EventService.now(e);
     List<Map<String, Object>> guests = new ArrayList<>();
+    int walk = SeatService.walkFromVenue(e, s);
     for (Hold h : holds.findTop10ByEventIdAndStoreIdAndStatusInOrderByIdDesc(e.id, s.id, List.of("held", "visited"))) {
       boolean coming = "held".equals(h.status);
-      long left = Math.max(0, java.time.Duration.between(now, h.expiresAt).toMinutes());
-      String state = !coming ? EventService.hhmm(e, h.createdAt) + " 자리 맡음, 도착"
-          : h.preHold && h.departedAt == null ? (e.endedAt == null ? "미리 맡음, 행사 끝나면 출발 확인" : "출발 확인 기다리는 중")
-          : "오는 중, " + left + "분 남음";
-      guests.add(Map.of("who", h.partySize + "명 손님", "coming", coming, "state", state));
+      if (coming && !h.expiresAt.isAfter(now)) continue; // 막 시간이 지난 자리(곧 풀림)
+      String state, sub;
+      if (!coming) {
+        state = "도착했어요";
+        sub = EventService.hhmm(e, h.createdAt) + "에 자리 맡음";
+      } else if (h.preHold && h.departedAt == null) {
+        state = e.endedAt == null ? "행사 끝나고 출발해요" : "출발 확인 기다리는 중";
+        sub = e.endedAt == null ? "출발하면 " + walk + "분쯤 걸려요"
+            : (h.confirmBy == null ? "" : EventService.hhmm(e, h.confirmBy) + "까지 확인 없으면 자리가 풀려요");
+      } else {
+        LocalDateTime eta = (h.departedAt != null ? h.departedAt : h.createdAt).plusMinutes(walk);
+        state = (eta.isAfter(now) ? EventService.hhmm(e, eta) + "쯤 도착" : "곧 도착");
+        sub = EventService.hhmm(e, h.expiresAt) + "까지 자리 맡아 둠";
+      }
+      guests.add(Map.of("who", h.partySize + "명", "coming", coming, "state", state, "sub", sub));
     }
     List<Map<String, Object>> line = new ArrayList<>();
     // 자리가 나서 앱이 부르고 있는 손님(5분 안에 수락)도 사장님이 보이게 맨 위에

@@ -151,18 +151,18 @@ export default function RouteMap({ route, start, store, height = 200, interactiv
           const segs = l.segments ?? [{ path: [l.from, l.to], color: l.color, line: '', stations: [l.from.name, l.to.name], guess: true }]
           return segs.flatMap((sg, j) => [
             <Polyline key={`s${i}-${j}-c`} positions={sg.path.map((p) => [p.lat, p.lng])}
-              pathOptions={{ color: '#fff', weight: 13, lineJoin: 'round', lineCap: 'round', opacity: 0.95, interactive: false }} />,
+              pathOptions={{ color: '#fff', weight: 7, lineJoin: 'round', lineCap: 'round', opacity: 0.95, interactive: false }} />,
             <Polyline key={`s${i}-${j}`} positions={sg.path.map((p) => [p.lat, p.lng])}
-              pathOptions={{ color: sg.color ?? l.color ?? '#996CAC', weight: 9, lineJoin: 'round', lineCap: 'round', opacity: sg.guess ? 0.45 : 0.9 }}>
+              pathOptions={{ color: sg.color ?? l.color ?? '#996CAC', weight: 4.5, lineJoin: 'round', lineCap: 'round', opacity: sg.guess ? 0.45 : 0.9 }}>
               {sg.line && <Tooltip sticky>{sg.line} {sg.stations[0]} → {sg.stations[sg.stations.length - 1]}</Tooltip>}
             </Polyline>,
           ])
         })}
         {route.legs.flatMap((l, i) => l.mode !== 'walk' ? [] : [
           <Polyline key={`w${i}-c`} positions={(l.path ?? [l.from, l.to]).map((p) => [p.lat, p.lng])}
-            pathOptions={{ color: '#fff', weight: 7, lineCap: 'round', lineJoin: 'round', dashArray: '0.1 10', opacity: l.toStore ? 0.9 : 0.6, interactive: false }} />,
+            pathOptions={{ color: '#fff', weight: 5, lineCap: 'round', lineJoin: 'round', dashArray: '0.1 8', opacity: l.toStore ? 0.9 : 0.6, interactive: false }} />,
           <Polyline key={`w${i}`} positions={(l.path ?? [l.from, l.to]).map((p) => [p.lat, p.lng])}
-            pathOptions={{ color: '#1B2140', weight: 5, lineCap: 'round', lineJoin: 'round', dashArray: '0.1 10', opacity: l.toStore ? 1 : 0.55 }} />,
+            pathOptions={{ color: '#1B2140', weight: 3.5, lineCap: 'round', lineJoin: 'round', dashArray: '0.1 8', opacity: l.toStore ? 1 : 0.55 }} />,
         ])}
         {route.legs.flatMap((l) => (l.segments ?? []).slice(1).map((sg) => (
           <CircleMarker key={'t' + sg.stations[0]} center={[sg.path[0].lat, sg.path[0].lng]} radius={6} pathOptions={{ color: '#1B2140', fillColor: '#fff', fillOpacity: 1, weight: 2 }}>

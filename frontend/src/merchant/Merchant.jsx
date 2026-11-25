@@ -382,12 +382,15 @@ function Live({ api, onChangeReply }) {
         </div>
       </header>
       <main className="pad stack" style={{ '--gap': '0', paddingTop: 0 }}>
-        <h2 style={{ margin: '20px 0 6px', fontSize: 16 }}>앵콜골목으로 온 손님</h2>
-        {live.guests.length === 0 && <p className="small sub" style={{ padding: '10px 0' }}>아직 없어요</p>}
+        <h2 style={{ margin: '20px 0 6px', fontSize: 16 }}>자리 맡은 손님{live.guests.length > 0 ? ` ${live.guests.length}팀` : ''}</h2>
+        {live.guests.length === 0 && <p className="small sub" style={{ padding: '10px 0' }}>아직 없어요. 손님이 앱에서 자리를 맡으면 여기에 떠요.</p>}
         {live.guests.map((g, i) => (
-          <div key={i} className="row divider" style={{ padding: '14px 0', fontSize: 15 }}>
-            <span>{g.who}</span>
-            <span style={{ fontSize: 14, fontWeight: 600, color: g.coming ? 'var(--tarp)' : 'var(--sub)' }}>{g.state}</span>
+          <div key={i} className="row divider" style={{ padding: '12px 0', alignItems: 'flex-start' }}>
+            <b style={{ fontSize: 17 }}>{g.who}</b>
+            <span className="stack" style={{ '--gap': '2px', alignItems: 'flex-end', textAlign: 'right' }}>
+              <span style={{ fontSize: 15, fontWeight: 600, color: g.coming ? 'var(--tarp)' : 'var(--sub)' }}>{g.state}</span>
+              {g.sub && <span className="small sub">{g.sub}</span>}
+            </span>
           </div>
         ))}
         <div className="row" style={{ margin: '18px 0 4px' }}>

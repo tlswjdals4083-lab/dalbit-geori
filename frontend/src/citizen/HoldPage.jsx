@@ -187,12 +187,15 @@ export default function HoldPage() {
         {error && <p className="error" role="alert">{error}</p>}
       </main>
       <footer className="foot">
-        {needDepart ? (
-          <button className="btn" onClick={depart}>출발할게요</button>
+        {waitingEnd || needDepart ? (
+          <>
+            <button className="btn" disabled={waitingEnd} onClick={depart}>가게로 출발할게요</button>
+            {waitingEnd && <p className="small sub" style={{ textAlign: 'center' }}>행사가 끝나면 이 버튼이 켜져요</p>}
+          </>
         ) : (
           h.qrCodeForDemo
-            ? <button className="btn" disabled={waitingEnd} onClick={visit}>{waitingEnd ? '행사가 끝나면 이 버튼이 켜져요' : '가게 QR 찍기 (시연)'}</button>
-            : <p className="note" style={{ textAlign: 'center' }}>{waitingEnd ? '행사가 끝나면 출발 확인을 받아요' : '도착하면 휴대폰 카메라로 계산대 QR을 찍어 주세요'}</p>
+            ? <button className="btn" onClick={visit}>가게 QR 찍기 (시연)</button>
+            : <p className="note" style={{ textAlign: 'center' }}>도착하면 휴대폰 카메라로 계산대 QR을 찍어 주세요</p>
         )}
         <button className="linkbtn" style={{ alignSelf: 'center' }} onClick={cancel}>못 가요, 자리 풀기</button>
       </footer>
