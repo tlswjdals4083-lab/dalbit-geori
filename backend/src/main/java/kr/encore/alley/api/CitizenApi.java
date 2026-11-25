@@ -171,16 +171,27 @@ public class CitizenApi {
     return stations.findAll().stream().filter(s -> !s.id.equals(e.originStationId)).map(CitizenApi::dto).toList();
   }
 
-  /** 지도에서 누른 곳의 가장 가까운 역 (F-C02). 좌표는 저장하지 않는다(R-21). */
-  /** 고정된 두 지점(행사장·가게·역) 사이 걷는 길. 서울 안 좌표만 받는다. */
+  /**
+   * 고정된 두 지점(행사장·가게·역) 사이 걷는 길. 아무 좌표나 받으면 부를 때마다 T map 한도를 쓰고 서버 캐시가 끝없이
+   * 커지므로, 두 끝이 모두 이 지점들 30m 안일 때만 찾는다.
+   */
   @GetMapping("/route/walk")
   public Map<String, Object> walk(@RequestParam double fromLat, @RequestParam double fromLng, @RequestParam double toLat, @RequestParam double toLng) {
-    for (double[] p : new double[][] {{fromLat, fromLng}, {toLat, toLng}})
-      if (p[0] < 37.4 || p[0] > 37.72 || p[1] < 126.76 || p[1] > 127.19) throw ApiException.bad("OUT_OF_AREA", "서울 안의 지점만 길을 찾을 수 있어요");
+    if (!knownPoint(fromLat, fromLng) || !knownPoint(toLat, toLng))
+      throw ApiException.bad("UNKNOWN_POINT", "행사장·가게·역 사이의 길만 찾을 수 있어요");
     WalkRouteService.Path r = walkRoutes.walk(fromLat, fromLng, toLat, toLng);
     return Map.of("points", r.points(), "meters", r.meters(), "minutes", r.minutes(), "source", r.source());
   }
 
+  boolean knownPoint(double lat, double lng) {
+    Event e = events.current();
+    if (Util.meters(lat, lng, e.venueLat, e.venueLng) < 30
+        || Util.meters(lat, lng, (double) CALM_BOARD.get("lat"), (double) CALM_BOARD.get("lng")) < 30) return true;
+    return stores.findAll().stream().anyMatch(s -> Util.meters(lat, lng, s.lat, s.lng) < 30)
+        || stations.findAll().stream().anyMatch(s -> Util.meters(lat, lng, s.lat, s.lng) < 30);
+  }
+
+  /** 지도에서 누른 곳의 가장 가까운 역 (F-C02). 좌표는 저장하지 않는다(R-21). */
   @GetMapping("/places/nearest-station")
   public Map<String, Object> nearest(@RequestParam double lat, @RequestParam double lng, @RequestParam Long eventId) {
     Event e = events.get(eventId);
