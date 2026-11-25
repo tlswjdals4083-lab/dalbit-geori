@@ -1,0 +1,154 @@
+import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { citizen, usePoll } from '../api.js'
+import { Phone, useEvent } from '../event.jsx'
+import { IconBack, IconClock, IconGift, IconPeople, IconPin, IconWon, Thumb } from '../icons.jsx'
+import { Stars, clock, won } from './parts.jsx'
+import RouteMap, { RouteSummary, useRoute, useMyPosition, useTrip } from './RouteMap.jsx'
+
+const TABS = [['wait', '웨이팅'], ['menu', '메뉴'], ['review', '리뷰']]
+
+// 가게 상세: 사진, 요약, 혜택, 가는 길 지도(고른 동선), 웨이팅/메뉴/리뷰 탭, 아래 고정 버튼
+export default function StoreDetail() {
+  const { storeId } = useParams()
+  const { ev } = useEvent()
+  const nav = useNavigate()
+  const [tab, setTab] = useState('wait')
+  const [party, setParty] = useState(2)
+  const [error, setError] = useState(null)
+  const trip = useTrip(ev)
+  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null)
+  const [s] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/stores/${storeId}`) : Promise.resolve(null)), 5000, [ev?.eventId, storeId])
+
+  async function act(kind) {
+    setError(null)
+    try {
+      await citizen.post(`/events/${ev.eventId}/${kind === 'hold' ? 'holds' : 'queue'}`, { storeId: Number(storeId), partySize: party })
+      nav(kind === 'hold' ? '/hold' : '/queue')
+    } catch (e) {
+      if (e.code === 'HOLD_EXISTS') return nav('/hold')
+      if (e.code === 'QUEUE_EXISTS') return nav('/queue')
+      if (e.code === 'AGREEMENT_REQUIRED') return nav('/consent')
+      setError(e.message)
+    }
+  }
+
+  const route = useRoute({ start, store: s, ev, trip })
+  if (!s) return <Phone><main className="pad sub">불러오는 중이에요</main></Phone>
+  const full = s.availableTables <= 0
+  const pre = !s.ended
+  const photos = s.photos.length ? s.photos : [null]
+
+  let cta
+  if (!s.open) cta = <button className="btn" disabled>오늘은 손님을 받지 않아요</button>
+  else if (full) cta = <button className="btn" disabled={!s.queueOpen} onClick={() => act('queue')}>{s.queueOpen ? '웨이팅 하기' : '대기를 받지 않아요'}</button>
+  else if (pre && s.preHoldLeft <= 0) cta = <button className="btn" disabled>미리 맡기 마감, 끝나고 맡기</button>
+  else cta = <button className="btn" onClick={() => act('hold')}>{pre ? '미리 자리 맡기' : `${s.holdMinutes}분 자리 맡기`}</button>
+
+  return (
+    <Phone>
+      <div className="photostrip">
+        {photos.map((p, i) => <Thumb key={i} src={p} group={s.group} size="100%" radius={14} style={{ height: 200, width: photos.length > 1 ? '78%' : '100%', flex: 'none' }} />)}
+        <button className="iconbtn float" aria-label="뒤로" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/home'))}><IconBack /></button>
+      </div>
+
+      <main className="stack" style={{ '--gap': '0' }}>
+        <section className="pad stack" style={{ '--gap': '12px', paddingBottom: 16 }}>
+          <div className="stack" style={{ '--gap': '4px' }}>
+            <h1 className="sign" style={{ fontSize: 28, lineHeight: 1.2 }}>{s.name}</h1>
+            <span className="small sub">{s.category} <Stars rating={s.rating} count={s.reviewCount} />{s.goodPrice && <span className="badge good" style={{ marginLeft: 6 }}>서울시 착한가격업소</span>}</span>
+          </div>
+          <ul className="facts">
+            <li><IconPin size={18} />{s.where}</li>
+            <li><IconWon size={18} />1인 평균 {won(s.avgPrice)}</li>
+            <li><IconClock size={18} />{s.stayNote?.startsWith('집 근처') ? `집 근처라 막차 걱정 없음, 라스트오더 ${clock(s.lastOrder)}` : s.stayUntil ? `${clock(s.stayUntil)}까지 있어도 막차 탑승` : `라스트오더 ${clock(s.lastOrder)}`}</li>
+          </ul>
+          {s.benefit && (
+            <div className="dealcard">
+              <span className="dealcard-icon"><IconGift size={24} /></span>
+              <span className="stack" style={{ '--gap': '2px' }}>
+                <span className="small" style={{ fontWeight: 700 }}>오늘 행사 손님만</span>
+                <b style={{ fontSize: 17 }}>{s.benefit}</b>
+                <span className="small" style={{ opacity: 0.8 }}>계산할 때 앱 화면을 보여 주세요</span>
+              </span>
+            </div>
+          )}
+          <div className="stack" style={{ '--gap': '8px' }}>
+            <div className="row">
+              <b style={{ fontSize: 16 }}>가는 길</b>
+              {trip && <span className="small sub">{trip.routeKind === 'fastest' ? '가장 빠른 동선' : '추천 동선'}</span>}
+            </div>
+            <RouteMap route={route} start={start} store={s} height={210} />
+            <RouteSummary route={route} start={start} />
+          </div>
+        </section>
+
+        <div className="tabs" role="tablist">
+          {TABS.map(([k, v]) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+              {v}{k === 'review' && s.reviewCount ? ` ${s.reviewCount}` : ''}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'wait' && (
+          <section className="pad stack" style={{ '--gap': '12px' }}>
+            <div className="waitcard">
+              <span className="badge store">매장</span>
+              <b style={{ flex: 1 }}>매장 식사</b>
+              <span className={full ? 'navy' : 'tarp'} style={{ fontWeight: 700 }}>
+                {!s.open ? '오늘 쉼' : full ? (s.waitingTeams > 0 ? `대기 ${s.waitingTeams}팀, 약 ${s.waitMin}분` : '꽉 참, 줄 서면 1번') : `바로 입장 ${s.availableTables}팀`}
+              </span>
+            </div>
+            <p className="meta"><IconPeople size={16} />{s.holdingTeams > 0 ? `${s.holdingTeams}팀이 자리를 맡아 뒀어요` : '맡아 둔 팀 없음'}</p>
+            {pre && s.open && !full && (
+              <p className="note small">미리 맡기 {s.preHoldLeft}자리 남음. 행사 끝나고 {s.confirmMinutes}분 안에 출발을 눌러 주세요.</p>
+            )}
+          </section>
+        )}
+
+        {tab === 'menu' && (
+          <section>
+            {s.menus.map((m, i) => (
+              <div key={i} className="menurow">
+                <span className="stack" style={{ '--gap': '4px', flex: 1 }}>
+                  {m.signature && <span className="badge sig">대표</span>}
+                  <b style={{ fontSize: 16 }}>{m.name}</b>
+                  {m.description && <span className="small sub">{m.description}</span>}
+                  <b style={{ fontSize: 16 }}>{won(m.price)}</b>
+                </span>
+                <Thumb src={m.photoUrl} group={s.group} size={84} />
+              </div>
+            ))}
+          </section>
+        )}
+
+        {tab === 'review' && (
+          <section>
+            {s.reviews.length === 0 && <p className="pad sub">아직 리뷰가 없어요.</p>}
+            {s.reviews.map((r, i) => (
+              <div key={i} className="menurow" style={{ flexDirection: 'column', gap: 6 }}>
+                <span className="row"><span className="stars">{'★'.repeat(r.rating)}<span style={{ color: 'var(--line)' }}>{'★'.repeat(5 - r.rating)}</span></span><span className="small sub">{r.date}</span></span>
+                <span style={{ fontSize: 15 }}>{r.text}</span>
+              </div>
+            ))}
+            <p className="pad small sub">QR로 방문을 확인한 손님만 리뷰를 남길 수 있어요.{s.reviews.some((r) => r.demo) ? ' 지금 보이는 리뷰는 시연용 예시예요.' : ''}</p>
+          </section>
+        )}
+
+      </main>
+
+      <footer className="sticky">
+        {error && <p className="error" role="alert" style={{ marginBottom: 8 }}>{error}</p>}
+        <div className="row" style={{ gap: 10 }}>
+          <div className="stepper compact" aria-label="인원">
+            <button aria-label="한 명 빼기" onClick={() => setParty(Math.max(1, party - 1))}>−</button>
+            <span>{party}명</span>
+            <button aria-label="한 명 더하기" onClick={() => setParty(Math.min(8, party + 1))}>+</button>
+          </div>
+          <div style={{ flex: 1 }}>{cta}</div>
+        </div>
+      </footer>
+    </Phone>
+  )
+}

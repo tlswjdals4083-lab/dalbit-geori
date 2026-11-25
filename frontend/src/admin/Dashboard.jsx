@@ -1,0 +1,152 @@
+import { useState } from 'react'
+import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
+import { admin, usePoll } from '../api.js'
+import { useEvent } from '../event.jsx'
+import AdminLayout from './AdminLayout.jsx'
+import { clock } from '../citizen/parts.jsx'
+
+const REPLY = { accept: '받음', decline: '쉼' }
+
+// A1 행사 대시보드 (F-A01~F-A07, F-A13)
+export default function Dashboard() {
+  const { ev } = useEvent()
+  const id = ev?.eventId
+  const [sum, error, setSum] = usePoll(() => (id ? admin.get(`/events/${id}/summary`) : Promise.resolve(null)), 3000, [id])
+  const [stores] = usePoll(() => (id ? admin.get(`/events/${id}/stores`) : Promise.resolve([])), 5000, [id])
+  const [origin, setOrigin] = useState('2026-09-05T21:00')
+  const [msg, setMsg] = useState(null)
+  const st = sum?.status ?? ev
+
+  async function sim(action, extra = {}) {
+    setMsg(null)
+    if (action === 'reset' && !window.confirm('처음으로 돌릴까요? 이 행사의 자리 맡기·방문·대기 기록이 지워져요.')) return
+    try {
+      const status = await admin.post(`/events/${id}/simulation`, { action, ...extra })
+      setSum({ ...sum, status })
+    } catch (e) {
+      setMsg(e.message)
+    }
+  }
+
+  async function endNow() {
+    if (!window.confirm('지금을 행사 종료 시각으로 정하고 알림을 보내기 시작할까요? 되돌릴 수 없어요.')) return
+    try {
+      const status = await admin.post(`/events/${id}/end`)
+      if (status?.eventId) setSum({ ...sum, status })
+    } catch (e) {
+      setMsg(e.message)
+    }
+  }
+
+  async function report() {
+    const blob = await admin.csv(`/events/${id}/report.csv`)
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `앵콜골목-행사보고-${id}.csv`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  return (
+    <AdminLayout error={error}>
+      <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div className="stack" style={{ '--gap': '6px' }}>
+          <h1 style={{ fontSize: 28 }}>{st?.name}</h1>
+          <p className="sub">{st?.venue}, 종료 {st?.ended ? `${st.endedAt} (${st.endSource === 'manual' ? '직접 표시' : '자동 감지'})` : `${st?.scheduledEnd} 예정`}</p>
+        </div>
+        <button className="btn ghost small" onClick={report}>보고서 받기</button>
+      </div>
+
+      {st?.mode === 'simulation' && (
+        <section className="simpanel" aria-label="시연 조작">
+          <div className="lbl" style={{ minWidth: 150 }}>
+            시연 중인 가상 시각
+            <span className="sign" style={{ fontSize: 28, color: '#fff' }}>{clock(st.nowText)}</span>
+          </div>
+          <label>시작 시각
+            <input type="datetime-local" value={origin} onChange={(e) => setOrigin(e.target.value)} style={{ height: 40, border: 0, borderRadius: 6, padding: '0 10px', color: 'var(--ink)' }} />
+          </label>
+          <div className="lbl">배속
+            <div className="seg" role="group" aria-label="배속">
+              {[1, 10, 60].map((s) => (
+                <button key={s} aria-pressed={st.simSpeed === s} onClick={() => sim('speed', { speed: s })}>{s}배</button>
+              ))}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flex: '1 1 auto' }}>
+            {st.simPaused ? (
+              <>
+                <button className="btn small" onClick={() => sim('start', { originAt: origin + ':00', speed: st.simSpeed })}>처음부터 재생</button>
+                <button className="btn-line" onClick={() => sim('resume')}>이어서 재생</button>
+              </>
+            ) : (
+              <button className="btn small" onClick={() => sim('pause')}>멈춤</button>
+            )}
+            <button className="btn-line" onClick={() => sim('reset')}>처음으로</button>
+          </div>
+          <button className="btn-line warn" disabled={st.ended} onClick={endNow}>{st.ended ? '행사 끝남' : '지금 행사 끝남으로 표시'}</button>
+          <p className="small" style={{ flexBasis: '100%', color: 'var(--navy-sub)', fontSize: 12 }}>재생 중에는 시민·상인 화면도 같은 가상 시각을 따라가요. 처음으로를 누르면 이 행사의 자리 맡기·방문·대기 기록이 지워져요.</p>
+          {msg && <p className="small" style={{ color: 'var(--apricot)' }} role="alert">{msg}</p>}
+        </section>
+      )}
+
+      <section className="kpis">
+        {sum?.kpis.map((k) => (
+          <div key={k.label}>
+            <span className="small sub">{k.label}</span>
+            <b>{k.value}</b>
+            <span className="small sub">{k.note}</span>
+          </div>
+        ))}
+      </section>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32 }}>
+        <section style={{ flex: '1 1 420px', minWidth: 0 }} className="stack">
+          <h2 style={{ fontSize: 18 }}>골목별 방문</h2>
+          <div className="mapbox">
+            {ev && (
+              <MapContainer center={[37.5225, 126.925]} zoom={15} style={{ height: '100%' }}>
+                <TileLayer attribution="&copy; OpenStreetMap" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                {(stores ?? []).filter((s) => s.lat > 37.519 && s.lat < 37.526).map((s) => (
+                  <CircleMarker key={s.storeId} center={[s.lat, s.lng]} radius={6 + s.visits * 3}
+                    pathOptions={{ color: '#C2410C', fillColor: '#C2410C', fillOpacity: s.reply === 'accept' ? 0.6 : 0.15 }}>
+                    <Tooltip>{s.name}: 방문 {s.visits}, 꽉 참 {s.pauseCount}회</Tooltip>
+                  </CircleMarker>
+                ))}
+              </MapContainer>
+            )}
+          </div>
+          <h2 style={{ fontSize: 18, marginTop: 12 }}>주변 역 승차 (직전 같은 요일 평균 대비)</h2>
+          <table>
+            <thead><tr><th>노선</th><th>역</th><th className="num">배수</th><th>비고</th></tr></thead>
+            <tbody>
+              {sum?.stations.map((s) => (
+                <tr key={s.line + s.station}><td>{s.line}</td><td>{s.station}</td><td className="num" style={{ fontWeight: 700 }}>{s.ratio}배</td><td className="sub small">{s.blocked ? '19~22시 무정차' : ''}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        <section style={{ flex: '1 1 420px', minWidth: 0 }} className="stack">
+          <h2 style={{ fontSize: 18 }}>참여 가게</h2>
+          <div className="tablewrap">
+            <table>
+              <thead><tr><th>가게</th><th>오늘 응답</th><th className="num">남은 자리</th><th className="num">방문</th><th className="num">꽉 참</th></tr></thead>
+              <tbody>
+                {(stores ?? []).map((s) => (
+                  <tr key={s.storeId}>
+                    <td style={{ fontWeight: 700 }}>{s.name}</td>
+                    <td>{REPLY[s.reply] ?? '응답 없음'}{s.repliedAt ? <span className="sub small"> {clock(s.repliedAt)}</span> : null}</td>
+                    <td className="num">{s.available}</td>
+                    <td className="num">{s.visits}</td>
+                    <td className="num">{s.pauseCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small sub">생활인구 비교 차트는 서울 생활인구 자료가 올라오면(행사 며칠 뒤) 채워져요.</p>
+        </section>
+      </div>
+    </AdminLayout>
+  )
+}

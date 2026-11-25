@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { citizen, role, usePoll } from '../api.js'
+import { Phone, useEvent } from '../event.jsx'
+import { IconAlert, IconSun, IconTrain } from '../icons.jsx'
+import { StoreRow, clock } from './parts.jsx'
+import { CongestionMap } from './Congestion.jsx'
+import { useInstall } from '../install.js'
+
+// 첫 화면: 집 방향 + 식당 목록.
+// 집 방향을 정하기 전에는 행사장 주변 식당, 정한 뒤에는 집 가는 길(출발역 근처 + 내리는 역 근처) 식당.
+function left(now, last) {
+  if (!now || !last) return null
+  const [nh, nm] = now.split(':').map(Number)
+  const [lh, lm] = last.split(':').map(Number)
+  const m = lh * 60 + lm - (nh * 60 + nm)
+  if (m <= 0) return null
+  return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`
+}
+
+export default function Home() {
+  const { ev } = useEvent()
+  const [trip, setTrip] = useState(undefined)
+  const [showClosed, setShowClosed] = useState(false)
+  const [dealOnly, setDealOnly] = useState(false)
+  const nav = useNavigate()
+  const [canInstall, install] = useInstall()
+  const [list] = usePoll(() => (ev && trip !== undefined ? citizen.get(`/events/${ev.eventId}/stores`) : Promise.resolve(null)), 8000, [ev?.eventId, trip?.tripId, trip === undefined])
+
+  useEffect(() => {
+    if (ev) citizen.get(`/events/${ev.eventId}/trips/me`).then(setTrip, () => setTrip(null))
+  }, [ev?.eventId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const all = list?.filter((s) => s.status !== 'closed') ?? []
+  const dealCount = all.filter((s) => s.benefit).length
+  const open = dealOnly ? all.filter((s) => s.benefit) : all
+  const closed = list?.filter((s) => s.status === 'closed') ?? []
+  const near = open.filter((s) => !s.nearHome)
+  const home = open.filter((s) => s.nearHome)
+
+  return (
+    <Phone tabs>
+      <header className="homebar">
+        <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>앵콜골목</span>
+        <span className={'pill' + (ev?.ended ? ' hot' : '')}>{ev?.ended ? '행사 끝남' : `${ev?.scheduledEnd ?? ''} 종료 예정`}</span>
+      </header>
+
+      {ev?.live && (
+        <div style={{ padding: '0 20px 10px' }} className="stack">
+          <div className="livestrip">
+            <IconSun size={16} />
+            <span>{ev.live.temp ? `${ev.live.temp}°C` : ''}{ev.live.rainMsg ? `, ${ev.live.rainMsg}` : ''}</span>
+            {ev.live.congest && <span className="livecong">{ev.live.area} {ev.live.congest}</span>}
+          </div>
+          {ev.live.alerts?.length > 0 && (
+            <div className="livealert" role="alert"><IconAlert size={16} /><span>{ev.live.alerts[0]}</span></div>
+          )}
+        </div>
+      )}
+
+      <div style={{ padding: '0 20px 8px' }}>
+        <Link to="/pick" className="destcard">
+          <span className="destcard-icon" style={{ background: trip?.destination.lineColor ?? 'var(--navy)' }}><IconTrain /></span>
+          <span className="stack" style={{ '--gap': '2px', flex: 1 }}>
+            <span className="small sub">집 방향</span>
+            <b style={{ fontSize: trip ? 20 : 18 }}>{trip ? `${trip.destination.name}역` : '어디로 가세요?'}</b>
+            {trip && !ev?.ended && <span className="small sub">{trip.routeKind === 'fastest' ? '가장 빠른 동선' : '추천 동선'}</span>}
+            {trip && ev?.ended && left(ev.nowText, trip.lastTrain) && <span className="small tarp" style={{ fontWeight: 600 }}>막차까지 {left(ev.nowText, trip.lastTrain)}</span>}
+          </span>
+          {trip ? (
+            <span className="stack" style={{ '--gap': '2px', alignItems: 'flex-end' }}>
+              <span className="small sub">{trip.lastTrainEstimated ? '막차 (어림)' : '막차'}</span>
+              <b className="tarp" style={{ fontSize: 20 }}>{clock(trip.lastTrain)}</b>
+            </span>
+          ) : (
+            <span className="btn small" style={{ width: 'auto', height: 36 }}>정하기</span>
+          )}
+        </Link>
+      </div>
+
+      <div style={{ padding: '4px 20px 8px' }}>
+        <CongestionMap ev={ev} />
+      </div>
+
+      <main>
+        <h2 className="listhead">{trip ? '집 가는 길 식당' : '행사장 주변 식당'} {list && <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{open.length}</span>}</h2>
+        {!list && <p className="pad sub">식당을 불러오는 중이에요</p>}
+        {dealCount > 0 && (
+          <div className="chips" style={{ borderBottom: 0, paddingTop: 4 }}>
+            <button className={'chiptab' + (!dealOnly ? ' on' : '')} onClick={() => setDealOnly(false)}>전체 {all.length}</button>
+            <button className={'chiptab deal' + (dealOnly ? ' on' : '')} onClick={() => setDealOnly(true)}>오늘만 혜택 {dealCount}</button>
+          </div>
+        )}
+        {list && open.length === 0 && <p className="pad sub">지금 손님을 받는 식당이 없어요.</p>}
+        {trip && near.length > 0 && home.length > 0 && <p className="listsub">여의도역 근처</p>}
+        {near.map((s) => <StoreRow key={s.storeId} s={s} />)}
+        {home.length > 0 && <p className="listsub">{trip.destination.name}역 근처</p>}
+        {home.map((s) => <StoreRow key={s.storeId} s={s} />)}
+        {closed.length > 0 && (
+          <button className="foldbtn" onClick={() => setShowClosed(!showClosed)} aria-expanded={showClosed}>
+            오늘 쉬는 곳 {closed.length}곳 {showClosed ? '접기' : '보기'}
+          </button>
+        )}
+        {showClosed && <div style={{ opacity: 0.5 }}>{closed.map((s) => <StoreRow key={s.storeId} s={s} />)}</div>}
+        <div className="homefoot">
+          <button className="linkbtn" onClick={() => { role.set('merchant'); nav(role.token() ? `/m/${role.token()}` : '/owner') }}>사장님이세요?</button>
+          {canInstall && <button className="linkbtn" onClick={install}>앱으로 설치</button>}
+          <Link to="/privacy">개인정보 처리방침</Link>
+        </div>
+      </main>
+    </Phone>
+  )
+}

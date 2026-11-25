@@ -1,0 +1,53 @@
+package kr.encore.alley.common;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.HexFormat;
+
+public final class Util {
+  /** "3번 출구"면 "여의도역 3번 출구", 출구 이름에 역이 들어 있으면("여의나루 3번 출구") "여의나루역 3번 출구" */
+  public static String exitLabel(String stationName, String exitName) {
+    if (exitName == null || exitName.isBlank()) return stationName + "역";
+    if (Character.isDigit(exitName.charAt(0))) return stationName + "역 " + exitName;
+    return exitName.contains("역 ") ? exitName : exitName.replaceFirst(" ", "역 ");
+  }
+
+  private Util() {}
+
+  private static final SecureRandom RANDOM = new SecureRandom();
+
+  /** 상인 링크 토큰은 원문 대신 SHA-256 해시만 저장한다. */
+  public static String sha256(String s) {
+    try {
+      byte[] d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
+      return HexFormat.of().formatHex(d);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  public static String randomToken() {
+    byte[] b = new byte[24];
+    RANDOM.nextBytes(b);
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+  }
+
+  /** 서비스일 기준 분을 "24:28" 형태로. */
+  public static String hhmm(int minutes) {
+    return String.format("%02d:%02d", minutes / 60, minutes % 60);
+  }
+
+  /** 두 좌표 사이 거리(m). PostGIS 대신 서버에서 계산한다. */
+  public static double meters(double lat1, double lng1, double lat2, double lng2) {
+    double r = 6371000, p1 = Math.toRadians(lat1), p2 = Math.toRadians(lat2);
+    double dp = p2 - p1, dl = Math.toRadians(lng2 - lng1);
+    double a = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return 2 * r * Math.asin(Math.sqrt(a));
+  }
+
+  public static boolean isUuid(String s) {
+    return s != null && s.matches("[0-9a-fA-F-]{36}");
+  }
+}

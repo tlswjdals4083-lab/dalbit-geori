@@ -1,0 +1,19 @@
+# API 키가 담긴 파일은 GitHub에 올리지 않습니다
+.env
+
+# 개발용 DB와 빌드 결과물
+backend/data/
+backend/build/
+backend/.gradle/
+frontend/node_modules/
+frontend/dist/
+/data/
+
+# 배포 서버용 비밀값
+.env.production
+
+# 개인 로컬 설정과 참고 자료(저장소에 올리지 않음)
+.claude/
+벤치마킹_캐치테이블/
+*.pem
+*.log

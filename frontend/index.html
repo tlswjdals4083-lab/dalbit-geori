@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1B2140" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="앵콜골목" />
+    <title>앵콜골목</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@kfonts/bm-euljiro@0.2.1/index.css" />
+  </head>
+  <body>
+    <!-- 앱 코드가 뜨기 전이나 못 떴을 때 하얀 화면 대신 보이는 안내. 앱이 뜨면 React가 이 내용을 바꾼다. -->
+    <div id="root">
+      <div id="boot" style="font-family:system-ui,sans-serif;padding:48px 24px;text-align:center;color:#1B2140">
+        <p style="font-size:22px;font-weight:700;color:#C2410C;margin:0 0 12px">앵콜골목</p>
+        <p id="boot-msg" style="margin:0 0 20px;color:#555">불러오는 중이에요</p>
+        <button id="boot-retry" onclick="location.reload()" style="display:none;height:48px;padding:0 24px;border:0;border-radius:10px;background:#C2410C;color:#fff;font-size:16px;font-weight:700">다시 불러오기</button>
+      </div>
+    </div>
+    <script>
+      // 10초 안에 앱이 안 뜨거나 오류가 나면 이유와 다시 불러오기 버튼을 보여 준다
+      (function () {
+        function show(msg) {
+          var m = document.getElementById('boot-msg'), b = document.getElementById('boot-retry');
+          if (!m) return;
+          m.textContent = msg;
+          b.style.display = 'inline-block';
+        }
+        window.__bootFail = show;
+        window.addEventListener('error', function (e) {
+          if (e.target && (e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK') && e.target.src) show('앱 파일을 받지 못했어요. PC와 같은 Wi-Fi인지 확인하고 다시 불러와 주세요.');
+          else if (e.message) show('앱을 여는 중 문제가 생겼어요: ' + e.message);
+        }, true);
+        setTimeout(function () { show('연결이 느려요. PC와 같은 Wi-Fi인지 확인하고 다시 불러와 주세요.'); }, 10000);
+      })();
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

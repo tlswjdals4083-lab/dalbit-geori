@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { citizen, mmss, usePoll } from '../api.js'
+import { IconBack, IconGift } from '../icons.jsx'
+import { Phone, useEvent } from '../event.jsx'
+import { clock } from './parts.jsx'
+import RouteMap, { RouteSummary, useRoute, useMyPosition, useStoreGeo, useTrip } from './RouteMap.jsx'
+
+function Review({ h, onDone }) {
+  const [rating, setRating] = useState(0)
+  const [text, setText] = useState('')
+  const [error, setError] = useState(null)
+  async function submit() {
+    try {
+      await citizen.post(`/holds/${h.holdId}/review`, { rating, text })
+      onDone()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+  if (h.reviewed) return <p className="note">리뷰를 남겼어요. 고마워요.</p>
+  return (
+    <div className="stack" style={{ '--gap': '10px', paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+      <b>이 가게 어땠어요?</b>
+      <div className="starpick" role="radiogroup" aria-label="별점">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} role="radio" aria-checked={rating === n} aria-label={`${n}점`} className={n <= rating ? 'on' : ''} onClick={() => setRating(n)}>★</button>
+        ))}
+      </div>
+      <textarea className="field" style={{ height: 80, padding: 10 }} maxLength={200} placeholder="한 줄이면 충분해요" value={text} onChange={(e) => setText(e.target.value)} />
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn ghost" disabled={!rating} onClick={submit}>리뷰 남기기</button>
+    </div>
+  )
+}
+
+// 내 자리 (C5): 미리 맡은 자리면 행사 종료 뒤 "출발할게요" 확인, 그 뒤 10분 타이머, 방문 확인, 리뷰
+export default function HoldPage() {
+  const { ev } = useEvent()
+  const nav = useNavigate()
+  const [error, setError] = useState(null)
+  const [h, , setH] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/holds/me`) : Promise.resolve(null)), 1000, [ev?.eventId])
+  const trip = useTrip(ev)
+  const geo = useStoreGeo(ev, h?.storeId)
+  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null)
+  const route = useRoute({ start, store: geo, ev, trip })
+  // 다 먹고 나서: 가게에서 타는 역, 집까지
+  const homeRoute = useRoute({ start: geo ? { lat: geo.lat, lng: geo.lng, label: '가게' } : null, store: geo, ev, trip })
+  // 행사가 끝나 "출발할게요"가 뜨는 순간 휴대폰을 진동시킨다(화면을 켜 둔 경우)
+  const wasWaiting = useRef(false)
+  const nowNeedDepart = !!(h && h.status === 'held' && h.preHold && !h.departed && h.eventEnded)
+  useEffect(() => {
+    if (nowNeedDepart && wasWaiting.current) { try { navigator.vibrate?.([300, 120, 300]) } catch { /* 진동 못 쓰는 기기 */ } }
+    wasWaiting.current = !!(h && h.status === 'held' && h.preHold && !h.departed && !h.eventEnded)
+  }, [nowNeedDepart, h?.eventEnded]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const call = (fn) => async () => {
+    setError(null)
+    try { setH(await fn()) } catch (e) { setError(e.message) }
+  }
+  const visit = call(() => citizen.post(`/holds/${h.holdId}/visit`, { qrCode: h.qrCodeForDemo }))
+  const depart = call(() => citizen.post(`/holds/${h.holdId}/depart`))
+
+  async function cancel() {
+    if (!window.confirm('맡아 둔 자리를 풀까요? 다른 사람에게 바로 넘어가요.')) return
+    await citizen.del(`/holds/${h.holdId}`)
+    nav('/home', { replace: true })
+  }
+
+  if (!h) return <Phone tabs><main className="pad sub">불러오는 중이에요</main></Phone>
+
+  if (h.status === 'visited') {
+    return (
+      <Phone tabs>
+        <header className="hero" style={{ minHeight: 200, justifyContent: 'flex-end', position: 'relative' }}>
+          <button className="iconbtn herobtn" aria-label="뒤로" onClick={() => nav('/home')}><IconBack /></button>
+          <p className="sub small">{h.storeName}</p>
+          <p className="big">자리 확인됐어요</p>
+        </header>
+        <main className="pad stack" style={{ '--gap': '14px' }}>
+          {h.benefit && (
+            <div className="dealcard">
+              <span className="dealcard-icon"><IconGift size={24} /></span>
+              <span className="stack" style={{ '--gap': '2px' }}>
+                <span className="small" style={{ fontWeight: 700 }}>지금 이 화면을 보여 주세요</span>
+                <b style={{ fontSize: 18 }}>{h.benefit}</b>
+              </span>
+            </div>
+          )}
+          <Review h={h} onDone={() => setH({ ...h, reviewed: true })} />
+          <section className="stack" style={{ '--gap': '8px', paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+            <b>다 드시고 집 가는 길</b>
+            {trip && homeRoute.board ? (
+              <>
+                <RouteMap route={homeRoute} start={null} store={geo} height={200} />
+                <div className="routesum">
+                  <b>{homeRoute.board.name}역까지 걸어서 {homeRoute.legs.find((l) => !l.toStore)?.min ?? homeRoute.legs[1]?.min}분</b>
+                  <span>{homeRoute.dest?.name}역 방향 막차 {clock(trip.lastTrain)}{trip.lastTrainEstimated ? ' (어림)' : ''}</span>
+                </div>
+              </>
+            ) : (
+              <p className="small sub">집 방향을 정하면 여기서 가는 길과 막차를 보여 드려요.</p>
+            )}
+          </section>
+        </main>
+        <footer className="foot">
+          {trip ? <button className="btn" onClick={() => nav('/home')}>처음 화면으로</button> : <button className="btn" onClick={() => nav('/pick')}>집 방향 정하기</button>}
+          {trip && <button className="btn ghost" onClick={() => nav('/pick')}>집 방향 바꾸기</button>}
+        </footer>
+      </Phone>
+    )
+  }
+
+  if (h.status !== 'held') {
+    return (
+      <Phone tabs>
+        <header className="topbar">
+          <button className="iconbtn" aria-label="뒤로" onClick={() => nav('/home')}><IconBack /></button>
+          <h1 style={{ fontSize: 18 }}>내 자리</h1>
+          <span style={{ width: 40 }} />
+        </header>
+        <main className="pad stack" style={{ '--gap': '16px' }}>
+          <h1 style={{ fontSize: 22 }}>{h.status === 'expired' ? (h.preHold && !h.departed ? '출발 확인이 없어 자리가 풀렸어요' : '맡아 둔 시간이 지났어요') : '자리를 풀었어요'}</h1>
+          <p className="sub">자리는 다음 사람에게 넘어갔어요.</p>
+          <button className="btn" onClick={() => nav('/home', { replace: true })}>다른 식당 보기</button>
+        </main>
+      </Phone>
+    )
+  }
+
+  const waitingEnd = h.preHold && !h.departed && !h.eventEnded
+  const needDepart = h.preHold && !h.departed && h.eventEnded
+
+  return (
+    <Phone tabs>
+      <header className="hero" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 24px', position: 'relative' }}>
+        <button className="iconbtn herobtn" aria-label="뒤로" onClick={() => nav('/home')}><IconBack /></button>
+        <p className="sub small">{h.storeName}, {h.partySize}명</p>
+        {waitingEnd ? (
+          <>
+            <p className="big">미리 맡아 뒀어요</p>
+            <p className="sub small">행사가 끝나면 이 화면이 바뀌어요. 그때부터 5분 안에 출발을 눌러 주세요</p>
+          </>
+        ) : needDepart ? (
+          <>
+            <p className="big">지금 출발하세요?</p>
+            <p className="sub small">남은 시간</p>
+            <p className="sign" style={{ fontSize: 56, lineHeight: 1 }}>{mmss(h.remainingSec)}</p>
+            <p className="sub small">{clock(h.confirmBy)}까지 안 누르면 자리가 풀려요</p>
+          </>
+        ) : (
+          <>
+            <p className="sub small">자리를 맡아 두는 남은 시간</p>
+            <p className="sign" style={{ fontSize: 64, lineHeight: 1 }}>{mmss(h.remainingSec)}</p>
+            <p className="sub small">{clock(h.expiresAt)}까지 도착해 주세요{h.holdMinutes ? `, 걸어가는 시간에 맞춰 ${h.holdMinutes}분 맡아 둬요` : ''}{h.simSpeed > 1 ? ` (시연 ${h.simSpeed}배속)` : ''}</p>
+          </>
+        )}
+      </header>
+      <main className="pad stack" style={{ '--gap': '12px' }}>
+        <RouteMap route={route} start={start} store={geo} height={220} />
+        <RouteSummary route={route} start={start} />
+        <p style={{ fontSize: 16 }}>{h.where}</p>
+        {h.benefit && <span className="benefitline"><IconGift size={15} /><b>오늘만</b><span>{h.benefit}</span></span>}
+        {!waitingEnd && !needDepart && <p className="small sub">가게 계산대의 QR을 찍으면 자리가 확정돼요.</p>}
+        {error && <p className="error" role="alert">{error}</p>}
+      </main>
+      <footer className="foot">
+        {needDepart ? (
+          <button className="btn" onClick={depart}>출발할게요</button>
+        ) : (
+          <button className="btn" disabled={waitingEnd} onClick={visit}>{waitingEnd ? '행사가 끝나면 이 버튼이 켜져요' : '가게 QR 찍기 (시연)'}</button>
+        )}
+        <button className="linkbtn" style={{ alignSelf: 'center' }} onClick={cancel}>못 가요, 자리 풀기</button>
+      </footer>
+    </Phone>
+  )
+}
