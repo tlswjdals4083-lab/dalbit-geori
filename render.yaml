@@ -17,6 +17,9 @@ services:
         value: 0.0.0.0
       - key: SEED_DEMO
         value: "true"
+      # 화면(Vercel) 주소. 이 주소에서 온 POST만 받는다(다르면 403 "Invalid CORS request")
+      - key: CORS_ORIGIN
+        value: https://encore-alley.vercel.app
       - key: DEMO_LINKS
         value: "true"
       - key: SEOUL_API_KEY
