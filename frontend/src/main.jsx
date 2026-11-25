@@ -58,6 +58,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/recs" element={<Navigate to="/home" replace />} />
           <Route path="/store/:storeId" element={<StoreDetail />} />
           <Route path="/hold" element={<HoldPage />} />
+          <Route path="/visit/:code" element={<HoldPage />} />
           <Route path="/queue" element={<QueuePage />} />
           <Route path="/m/:token" element={<Merchant />} />
           <Route path="/owner" element={<Owner />} />

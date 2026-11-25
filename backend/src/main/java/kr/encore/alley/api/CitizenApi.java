@@ -33,6 +33,9 @@ public class CitizenApi {
   private final StationStatRepo stationStats;
   private final SubwayRouteService subway;
   private final LastTrainService lastTrains;
+  /** 시연 때만 가게 QR 값을 손님 화면에 내려 "QR 찍기(시연)" 버튼을 쓴다. 실제 운영에선 가게에 가서 찍어야 한다. */
+  @org.springframework.beans.factory.annotation.Value("${app.demo-links:true}")
+  boolean demoLinks;
 
   public CitizenApi(EventService events, SeatService seats, RecommendService recs, ConsentService consents,
       StationRepo stations, StoreRepo stores, StoreDayRepo days, TripRepo trips, HoldRepo holds,
@@ -539,7 +542,7 @@ public class CitizenApi {
     m.put("remainingSec", Math.max(0, java.time.Duration.between(now, expires).toSeconds()));
     m.put("simSpeed", "simulation".equals(e.mode) && !e.simPaused ? e.simSpeed : 0);
     m.put("benefit", s.benefitHidden ? null : s.benefitText);
-    m.put("qrCodeForDemo", s.qrCode);
+    m.put("qrCodeForDemo", demoLinks ? s.qrCode : null);
     m.put("preHold", h.preHold);
     m.put("departed", h.departedAt != null);
     m.put("eventEnded", e.endedAt != null);

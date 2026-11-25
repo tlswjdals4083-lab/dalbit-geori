@@ -79,7 +79,7 @@ public class TestStoreSeeder {
       s.avgPrice = 15000;
       s.verifyStatus = "none";
       stores.save(s);
-      s.qrCode = "STORE-" + s.id;
+      s.qrCode = kr.encore.alley.common.Util.storeQr(s.id);
 
       StoreDay d = new StoreDay();
       d.eventId = e.id;

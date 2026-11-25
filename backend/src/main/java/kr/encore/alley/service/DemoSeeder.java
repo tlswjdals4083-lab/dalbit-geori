@@ -154,7 +154,7 @@ public class DemoSeeder implements CommandLineRunner {
         rev.demo = true;
         reviews.save(rev);
       }
-      s.qrCode = "STORE-" + s.id;
+      s.qrCode = kr.encore.alley.common.Util.storeQr(s.id);
 
       StoreDay d = new StoreDay();
       d.eventId = e.id;

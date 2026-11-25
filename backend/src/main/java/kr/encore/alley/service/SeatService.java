@@ -89,6 +89,18 @@ public class SeatService {
     acts.save(a);
   }
 
+  private void requireNoActiveHold(Event e, String device, LocalDateTime now) {
+    holds.findFirstByEventIdAndDeviceIdOrderByIdDesc(e.id, device)
+        .filter(h -> "held".equals(h.status) && h.expiresAt.isAfter(now))
+        .ifPresent(h -> { throw ApiException.conflict("HOLD_EXISTS", "이미 맡아 둔 자리가 있어요"); });
+  }
+
+  /** 자리를 잡았으면 다른 가게 줄은 비운다(두 곳을 동시에 잡지 않게). */
+  private void leaveOtherQueues(Event e, String device) {
+    queue.findFirstByEventIdAndDeviceIdAndStatusInOrderByIdDesc(e.id, device, ACTIVE_QUEUE)
+        .ifPresent(q -> q.status = "left");
+  }
+
   private Store store(Long id) {
     return stores.findById(id).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "가게를 찾을 수 없어요"));
   }
@@ -101,9 +113,7 @@ public class SeatService {
     if (pre && holds.existsByEventIdAndDeviceIdAndPreHoldTrueAndStatus(e.id, device, "expired"))
       throw ApiException.conflict("PREHOLD_BLOCKED", "출발 확인을 안 한 적이 있어서 오늘은 미리 맡을 수 없어요. 행사가 끝나면 맡아 주세요");
     if (partySize < 1 || partySize > 8) throw ApiException.bad("BAD_PARTY_SIZE", "인원은 1~8명이에요");
-    holds.findFirstByEventIdAndDeviceIdOrderByIdDesc(e.id, device)
-        .filter(h -> "held".equals(h.status) && h.expiresAt.isAfter(now))
-        .ifPresent(h -> { throw ApiException.conflict("HOLD_EXISTS", "이미 맡아 둔 자리가 있어요"); });
+    requireNoActiveHold(e, device, now);
     Store s = store(storeId);
     StoreDay d = days.lock(e.id, storeId).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "오늘 참여하지 않는 가게예요"));
     if (!open(s, d, now)) throw ApiException.conflict("STORE_NOT_ACCEPTING", "지금은 손님을 받지 않아요");
@@ -124,6 +134,7 @@ public class SeatService {
     // 미리 맡은 자리는 행사가 끝날 때까지 유지, 끝나면 출발 확인 시간이 붙는다(tick)
     h.expiresAt = pre ? now.plusDays(1) : now.plusMinutes(holdMinutes(e, s));
     holds.save(h);
+    leaveOtherQueues(e, device);
     act(e, now, pre ? "prehold" : "hold", storeId, device);
     return h;
   }
@@ -174,6 +185,8 @@ public class SeatService {
     Store s = store(storeId);
     StoreDay d = days.lock(e.id, storeId).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "오늘 참여하지 않는 가게예요"));
     if (!open(s, d, now) || !d.queueOpen) throw ApiException.conflict("QUEUE_CLOSED", "지금은 대기를 받지 않아요");
+    if (partySize < 1 || partySize > 8) throw ApiException.bad("BAD_PARTY_SIZE", "인원은 1~8명이에요");
+    requireNoActiveHold(e, device, now);
     if (available(e, d, now) > 0) throw ApiException.conflict("TABLE_AVAILABLE", "빈 자리가 있어요. 바로 자리를 맡으세요");
     QueueEntry q = new QueueEntry();
     q.eventId = e.id;
@@ -194,6 +207,7 @@ public class SeatService {
     QueueEntry q = queue.findById(queueId).filter(x -> x.deviceId.equals(device))
         .orElseThrow(() -> ApiException.notFound("QUEUE_NOT_FOUND", "대기 기록을 찾을 수 없어요"));
     if (!"offered".equals(q.status) || !q.offerExpiresAt.isAfter(now)) throw new ApiException(org.springframework.http.HttpStatus.GONE, "OFFER_EXPIRED", "수락 시간이 지났어요");
+    requireNoActiveHold(e, device, now);
     days.lock(e.id, q.storeId);
     q.status = "accepted";
     Hold h = new Hold();

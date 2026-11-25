@@ -424,7 +424,7 @@ function StoreQr({ code, name }) {
   const [open, setOpen] = useState(false)
   const [src, setSrc] = useState(null)
   useEffect(() => {
-    if (open && code && !src) QRCode.toDataURL(code, { width: 480, margin: 1 }).then(setSrc, () => setSrc(null))
+    if (open && code && !src) QRCode.toDataURL(`${location.origin}/visit/${encodeURIComponent(code)}`, { width: 480, margin: 1 }).then(setSrc, () => setSrc(null))
   }, [open, code, src])
   if (!code) return null
   return (
@@ -434,7 +434,7 @@ function StoreQr({ code, name }) {
         <div className="qrbox">
           {src ? <img src={src} alt={`${name} 방문 확인 QR`} width={220} height={220} /> : <span className="sub small">QR을 만드는 중이에요</span>}
           <b>{name}</b>
-          <span className="small sub">손님이 도착하면 앱으로 이 QR을 찍어요. 찍으면 자리가 확정되고 혜택 화면이 떠요.</span>
+          <span className="small sub">손님이 도착하면 휴대폰 카메라로 이 QR을 찍어요. 찍으면 자리가 확정되고 혜택 화면이 떠요.</span>
         </div>
       )}
     </div>

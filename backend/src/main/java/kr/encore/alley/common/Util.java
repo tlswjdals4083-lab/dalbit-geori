@@ -28,6 +28,11 @@ public final class Util {
     }
   }
 
+  /** 가게 방문 확인 QR 값: 번호만으로는 알아낼 수 없게 임의 문자를 붙인다. */
+  public static String storeQr(Long storeId) {
+    return "S" + storeId + "-" + randomToken().substring(0, 12);
+  }
+
   public static String randomToken() {
     byte[] b = new byte[24];
     RANDOM.nextBytes(b);

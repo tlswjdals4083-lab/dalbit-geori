@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { citizen, mmss, usePoll } from '../api.js'
 import { IconBack, IconGift } from '../icons.jsx'
 import { Phone, useEvent } from '../event.jsx'
@@ -38,8 +38,9 @@ function Review({ h, onDone }) {
 export default function HoldPage() {
   const { ev } = useEvent()
   const nav = useNavigate()
+  const { code } = useParams() // 휴대폰 카메라로 가게 QR(/visit/<값>)을 찍고 들어온 경우
   const [error, setError] = useState(null)
-  const [h, , setH] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/holds/me`) : Promise.resolve(null)), 1000, [ev?.eventId])
+  const [h, loadError, setH] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/holds/me`) : Promise.resolve(null)), 1000, [ev?.eventId])
   const trip = useTrip(ev)
   const geo = useStoreGeo(ev, h?.storeId)
   const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null)
@@ -58,7 +59,17 @@ export default function HoldPage() {
     setError(null)
     try { setH(await fn()) } catch (e) { setError(e.message) }
   }
-  const visit = call(() => citizen.post(`/holds/${h.holdId}/visit`, { qrCode: h.qrCodeForDemo }))
+  const visitWith = (qr) => call(() => citizen.post(`/holds/${h.holdId}/visit`, { qrCode: qr }))()
+  const visit = () => visitWith(h.qrCodeForDemo)
+  const scanned = useRef(false)
+  useEffect(() => {
+    if (!code || scanned.current || !h) return
+    scanned.current = true
+    nav('/hold', { replace: true })
+    if (h.status !== 'held') return
+    if (h.preHold && !h.departed && !h.eventEnded) setError('행사가 끝난 뒤에 가게 QR을 찍어 주세요')
+    else visitWith(code)
+  }, [code, h]) // eslint-disable-line react-hooks/exhaustive-deps
   const depart = call(() => citizen.post(`/holds/${h.holdId}/depart`))
 
   async function cancel() {
@@ -67,6 +78,17 @@ export default function HoldPage() {
     nav('/home', { replace: true })
   }
 
+  if (!h && loadError?.code === 'HOLD_NOT_FOUND') {
+    return (
+      <Phone tabs>
+        <main className="pad stack" style={{ '--gap': '12px' }}>
+          <h1 style={{ fontSize: 22 }}>맡아 둔 자리가 없어요</h1>
+          <p className="sub">{code ? '가게 QR은 자리를 맡은 휴대폰으로 찍어 주세요.' : '가게를 골라 자리를 맡아 보세요.'}</p>
+          <button className="btn" onClick={() => nav('/home', { replace: true })}>가게 보러 가기</button>
+        </main>
+      </Phone>
+    )
+  }
   if (!h) return <Phone tabs><main className="pad sub">불러오는 중이에요</main></Phone>
 
   if (h.status === 'visited') {
@@ -168,7 +190,9 @@ export default function HoldPage() {
         {needDepart ? (
           <button className="btn" onClick={depart}>출발할게요</button>
         ) : (
-          <button className="btn" disabled={waitingEnd} onClick={visit}>{waitingEnd ? '행사가 끝나면 이 버튼이 켜져요' : '가게 QR 찍기 (시연)'}</button>
+          h.qrCodeForDemo
+            ? <button className="btn" disabled={waitingEnd} onClick={visit}>{waitingEnd ? '행사가 끝나면 이 버튼이 켜져요' : '가게 QR 찍기 (시연)'}</button>
+            : <p className="note" style={{ textAlign: 'center' }}>{waitingEnd ? '행사가 끝나면 출발 확인을 받아요' : '도착하면 휴대폰 카메라로 계산대 QR을 찍어 주세요'}</p>
         )}
         <button className="linkbtn" style={{ alignSelf: 'center' }} onClick={cancel}>못 가요, 자리 풀기</button>
       </footer>
