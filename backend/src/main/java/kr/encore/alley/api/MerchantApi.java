@@ -156,6 +156,7 @@ public class MerchantApi {
     if (t == null || !t.matches("\\d{1,2}:\\d{2}")) throw ApiException.bad("BAD_TIME", "시각은 23:30처럼 써 주세요");
     String[] p = t.split(":");
     int h = Integer.parseInt(p[0]), mm = Integer.parseInt(p[1]);
+    if (h > 23 || mm > 59) throw ApiException.bad("BAD_TIME", "시각은 23:30처럼 써 주세요");
     if (h < 12) h += 24; // 01:00 -> 25:00 (서비스일 기준)
     return h * 60 + mm;
   }
