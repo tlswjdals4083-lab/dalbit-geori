@@ -45,6 +45,11 @@ public class RecommendService {
   public record Result(String now, String lastTrain, String destination, String destLine,
       boolean ended, List<Card> stores, List<QueueCard> queueStores) {}
 
+  /** 노출 상한(R-06): 최근 본 다른 기기 수가 남은 테이블 x 3 이상이면 붐빈다. */
+  public static boolean crowded(long viewers, int avail) {
+    return viewers >= (long) avail * VIEWERS_PER_TABLE;
+  }
+
   public Trip trip(Event e, String device) {
     return trips.findFirstByEventIdAndDeviceIdOrderByIdDesc(e.id, device)
         .orElseThrow(() -> ApiException.notFound("TRIP_NOT_FOUND", "먼저 내릴 역을 골라 주세요"));
@@ -87,7 +92,7 @@ public class RecommendService {
       int arrive = atHome ? now + 5 + dest.rideMin + s.walkMin : now + s.walkMin;
       if (until - arrive < MIN_STAY) continue;
       long viewers = acts.recentViewers(e.id, s.id, nowT.minusMinutes(VIEW_WINDOW_MIN), device);
-      if (viewers >= (long) avail * VIEWERS_PER_TABLE) continue; // 이미 충분히 많은 사람이 보고 있음
+      if (crowded(viewers, avail)) continue; // 이미 충분히 많은 사람이 보고 있음
 
       String where = atHome
           ? "내리는 역(" + dest.name + ") " + s.exitName + "에서 " + s.walkMin + "분"

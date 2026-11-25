@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import kr.encore.alley.common.Util;
 import kr.encore.alley.domain.StoreDay;
+import java.util.Map;
+import kr.encore.alley.api.CitizenApi;
+import kr.encore.alley.service.RecommendService;
 import kr.encore.alley.service.SeatService;
 import org.junit.jupiter.api.Test;
 
@@ -29,5 +32,16 @@ class RulesTest {
     assertTrue(a.startsWith("S7-"));
     assertNotEquals(a, b);
     assertTrue(a.matches("[A-Za-z0-9_-]+")); // 주소에 그대로 넣을 수 있는 글자만
+  }
+
+  @Test
+  void exposureCap() {
+    assertFalse(RecommendService.crowded(5, 2)); // 남은 2팀 x 3 = 6명까지
+    assertTrue(RecommendService.crowded(6, 2));
+    assertTrue(RecommendService.crowded(0, 0));
+    assertEquals(0, CitizenApi.listRank(Map.of("status", "open", "crowded", false)));
+    assertEquals(1, CitizenApi.listRank(Map.of("status", "open", "crowded", true)));
+    assertEquals(2, CitizenApi.listRank(Map.of("status", "queue")));
+    assertEquals(3, CitizenApi.listRank(Map.of("status", "closed")));
   }
 }

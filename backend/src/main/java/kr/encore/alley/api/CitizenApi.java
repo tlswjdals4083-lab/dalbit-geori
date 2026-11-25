@@ -349,7 +349,7 @@ public class CitizenApi {
 
   @GetMapping("/events/{eventId}/categories")
   public List<Map<String, Object>> categories(@RequestHeader("X-Device-Id") String dev, @PathVariable Long eventId) {
-    List<Map<String, Object>> list = storeCards(events.get(eventId), dev, "all");
+    List<Map<String, Object>> list = storeCards(events.get(eventId), dev, "all", false);
     List<Map<String, Object>> out = new ArrayList<>();
     out.add(Map.of("key", "all", "label", "전체", "open", list.stream().filter(c -> !"closed".equals(c.get("status"))).count()));
     for (var g : GROUPS.entrySet()) {
@@ -362,11 +362,17 @@ public class CitizenApi {
   @GetMapping("/events/{eventId}/stores")
   public List<Map<String, Object>> storeList(@RequestHeader("X-Device-Id") String dev, @PathVariable Long eventId,
       @RequestParam(defaultValue = "all") String group) {
-    return storeCards(events.get(eventId), dev, group);
+    return storeCards(events.get(eventId), dev, group, true);
   }
 
-  /** 목록 카드: 위치, 거리, 걸어서 몇 분, 웨이팅 여부, 1인 평균 금액. 바로 들어갈 수 있는 곳 → 대기 → 오늘 쉼 순. */
-  List<Map<String, Object>> storeCards(Event e, String dev, String group) {
+  /** 목록 맨 위에서 노출로 세는 바로 입장 가게 수 */
+  static final int LIST_EXPOSED = 5;
+
+  /**
+   * 목록 카드: 위치, 거리, 걸어서 몇 분, 웨이팅 여부, 1인 평균 금액. 바로 들어갈 수 있는 곳 → (붐빔) → 대기 → 오늘 쉼 순.
+   * 행사가 끝난 뒤에는 노출 상한(R-06)을 넘은 가게를 붐빔으로 표시해 뒤로 보내고, 맨 위 가게들을 노출로 기록한다.
+   */
+  List<Map<String, Object>> storeCards(Event e, String dev, String group, boolean recordExposure) {
     LocalDateTime now = EventService.now(e);
     Optional<Station> dest = recentTrip(e, dev);
     Station origin = stations.findById(e.originStationId).orElseThrow();
@@ -393,6 +399,8 @@ public class CitizenApi {
       int avail = open ? seats.available(e, d, now) : 0;
       int waiting = seats.waitingCount(e, s.id);
       String status = !open ? "closed" : avail > 0 ? "open" : d.queueOpen ? "queue" : "closed";
+      boolean crowded = "open".equals(status) && e.endedAt != null
+          && RecommendService.crowded(acts.recentViewers(e.id, s.id, now.minusMinutes(RecommendService.VIEW_WINDOW_MIN), dev), avail);
       Station near = atHome ? dest.get() : origin;
       long meters = Math.round(Util.meters(near.lat, near.lng, s.lat, s.lng));
       Map<String, Object> m = new LinkedHashMap<>();
@@ -407,6 +415,7 @@ public class CitizenApi {
       m.put("walkMin", s.walkMin);
       m.put("status", status);
       m.put("availableTables", avail);
+      m.put("crowded", crowded);
       m.put("waitingTeams", waiting);
       m.put("waitMin", (waiting + 1) * SeatService.MIN_PER_TEAM);
       m.put("avgPrice", s.avgPrice);
@@ -417,11 +426,28 @@ public class CitizenApi {
       dest.ifPresent(st -> m.put("stayUntil", Util.hhmm(recs.stayUntil(e, s, st))));
       out.add(m);
     }
-    Map<String, Integer> rank = Map.of("open", 0, "queue", 1, "closed", 2);
-    out.sort(Comparator.comparing((Map<String, Object> m) -> rank.get((String) m.get("status")))
+    out.sort(Comparator.comparingInt(CitizenApi::listRank)
         .thenComparing(m -> (Boolean) m.get("nearHome"))
         .thenComparingLong(m -> (long) m.get("distanceM")));
+    if (recordExposure && e.endedAt != null && Util.isUuid(dev)) {
+      LocalDateTime since = now.minusMinutes(RecommendService.VIEW_WINDOW_MIN);
+      out.stream().filter(m -> listRank(m) == 0).limit(LIST_EXPOSED).forEach(m -> {
+        Long id = (Long) m.get("storeId");
+        // 목록은 8초마다 다시 불러서, 같은 기기는 10분에 한 번만 센다
+        if (!acts.existsByEventIdAndStoreIdAndDeviceIdAndTypeAndAtAfter(e.id, id, dev, "exposure", since))
+          seats.act(e, now, "exposure", id, dev);
+      });
+    }
     return out;
+  }
+
+  /** 바로 입장 0, 바로 입장이지만 붐빔 1, 대기 2, 쉼 3 */
+  public static int listRank(Map<String, Object> m) {
+    return switch ((String) m.get("status")) {
+      case "open" -> Boolean.TRUE.equals(m.get("crowded")) ? 1 : 0;
+      case "queue" -> 2;
+      default -> 3;
+    };
   }
 
   /** 집 가는 길 주변으로 보는 거리(m) */

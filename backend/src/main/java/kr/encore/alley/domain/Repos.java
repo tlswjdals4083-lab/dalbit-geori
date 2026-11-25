@@ -121,6 +121,9 @@ public final class Repos {
         @Param("since") LocalDateTime since,
         @Param("deviceId") String deviceId);
 
+    boolean existsByEventIdAndStoreIdAndDeviceIdAndTypeAndAtAfter(
+        Long eventId, Long storeId, String deviceId, String type, LocalDateTime since);
+
     void deleteByEventId(Long eventId);
 
     void deleteByDeviceId(String deviceId);

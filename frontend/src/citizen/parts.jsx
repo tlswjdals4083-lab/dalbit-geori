@@ -11,6 +11,7 @@ export const clock = (t) => {
 export const dist = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + 'km' : m + 'm')
 
 export function WaitBadge({ s }) {
+  if (s.status === 'open' && s.crowded) return <span className="badge queue">바로 입장 {s.availableTables}팀, 지금 보는 사람이 많아요</span>
   if (s.status === 'open') return <span className="badge open">바로 입장 {s.availableTables}팀</span>
   if (s.status === 'queue') return <span className="badge queue">{s.waitingTeams > 0 ? `대기 ${s.waitingTeams}팀 ${s.waitMin}분` : '꽉 참'}</span>
   return <span className="badge closed">오늘 쉼</span>
