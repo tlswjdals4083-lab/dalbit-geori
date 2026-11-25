@@ -125,7 +125,8 @@ public class LastTrainService {
     if (got != null) return got;
     Path f = CACHE.resolve(k + ".csv");
     try {
-      if (Files.exists(f) && Files.getLastModifiedTime(f).toInstant().isAfter(java.time.Instant.now().minus(java.time.Duration.ofDays(7)))) {
+      // shortcut: 시간표는 1년에 몇 번만 바뀌어 90일 동안 파일을 그대로 쓴다. 개편이 있으면 data/timetable을 지우고 다시 켠다.
+      if (Files.exists(f) && Files.getLastModifiedTime(f).toInstant().isAfter(java.time.Instant.now().minus(java.time.Duration.ofDays(90)))) {
         List<Pass> out = new ArrayList<>();
         for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
           String[] c = line.split(",", -1);
