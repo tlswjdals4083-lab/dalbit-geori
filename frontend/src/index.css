@@ -236,3 +236,11 @@ a.mini { display: inline-flex; align-items: center; text-decoration: none; color
 .qrbox img { image-rendering: pixelated; }
 .terms { margin: 0 0 0 32px; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
 .offlinebar { background: #FEF3C7; color: #78350F; font-size: 13px; font-weight: 600; padding: 8px 16px; text-align: center; }
+
+/* 지금 나가면: 나가는 시각별 역 대기 막대 */
+.leavecard { border: 1.5px solid var(--ink); border-radius: 12px; padding: 14px; background: #fff; }
+.leavebars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; align-items: end; }
+.leavebar { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; border-radius: 8px; }
+.leavebar i { width: 60%; border-radius: 4px 4px 0 0; display: block; }
+.leavebar.now { background: var(--wash); outline: 2px solid var(--ink); }
+.leavebar.now .small:first-child { font-weight: 700; }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { citizen, role } from '../api.js'
+import { citizen, joinedStore, role } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconPerson, IconShop } from '../icons.jsx'
 import { useInstall } from '../install.js'
@@ -16,7 +16,7 @@ export default function Start() {
     role.set('citizen')
     try {
       const c = await citizen.get('/consents/me')
-      nav(c.required ? '/home' : '/consent', { replace: true })
+      nav(!c.required ? '/consent' : joinedStore.get() ? '/home' : '/events', { replace: true })
     } catch {
       nav('/consent', { replace: true })
     }

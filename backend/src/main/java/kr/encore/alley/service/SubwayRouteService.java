@@ -1,6 +1,7 @@
 package kr.encore.alley.service;
 
 import java.util.*;
+import kr.encore.alley.common.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -98,6 +99,53 @@ public class SubwayRouteService {
       List<String> lines = en.getValue().stream().map(Node::line).distinct().toList();
       out.add(new StationInfo(en.getKey(), n.line(), color(n.line()), n.lat(), n.lng(), lines));
     }
+    return out;
+  }
+
+  /** 정거장 수로 센 가까운 역 하나: 이름, 몇 정거장, 위치 */
+  public record Near(String name, int hop, double lat, double lng) {}
+
+  /** 지점에서 maxM 안의 가장 가까운 역 이름. 없으면 null. */
+  public String nearestName(double lat, double lng, double maxM) {
+    load();
+    Node best = null;
+    for (Node n : nodes) if (best == null || Util.meters(lat, lng, n.lat(), n.lng()) < Util.meters(lat, lng, best.lat(), best.lng())) best = n;
+    return best != null && Util.meters(lat, lng, best.lat(), best.lng()) <= maxM ? best.name() : null;
+  }
+
+  /** name역에서 maxHops정거장 안의 역들(가까운 순). 갈아타기는 정거장으로 세지 않는다. */
+  public List<Near> within(String name, int maxHops) {
+    load();
+    List<Node> ns = nodes;
+    Map<String, Integer> h = hops(ns, adj, norm(name), maxHops);
+    Map<String, Node> first = new HashMap<>();
+    for (Node n : ns) first.putIfAbsent(n.name(), n);
+    return h.entrySet().stream().sorted(Map.Entry.comparingByValue())
+        .map(e -> new Near(e.getKey(), e.getValue(), first.get(e.getKey()).lat(), first.get(e.getKey()).lng())).toList();
+  }
+
+  static final java.util.regex.Pattern EXPRESS = java.util.regex.Pattern.compile("GTX|광역급행");
+
+  /** 0-1 너비 우선: 같은 이름 역 사이(갈아타기)는 0, 이웃 역은 1정거장. 결과는 역 이름 → 정거장 수. */
+  static Map<String, Integer> hops(List<Node> ns, List<List<Edge>> g, String start, int maxHops) {
+    int[] d = new int[ns.size()];
+    Arrays.fill(d, Integer.MAX_VALUE);
+    Deque<Integer> q = new ArrayDeque<>();
+    for (Node n : ns) if (n.name().equals(start)) { d[n.i()] = 0; q.add(n.i()); }
+    while (!q.isEmpty()) {
+      int u = q.poll();
+      for (Edge e : g.get(u)) {
+        // GTX처럼 몇 km를 한 번에 가는 급행은 "골목 1~2정거장"이 아니라서 세지 않는다(서울역 → 삼성이 1정거장)
+        if (EXPRESS.matcher(ns.get(e.to()).line()).find()) continue;
+        int c = ns.get(e.to()).name().equals(ns.get(u).name()) ? 0 : 1;
+        if (d[u] + c < d[e.to()] && d[u] + c <= maxHops) {
+          d[e.to()] = d[u] + c;
+          if (c == 0) q.addFirst(e.to()); else q.addLast(e.to());
+        }
+      }
+    }
+    Map<String, Integer> out = new HashMap<>();
+    for (Node n : ns) if (d[n.i()] != Integer.MAX_VALUE) out.merge(n.name(), d[n.i()], Math::min);
     return out;
   }
 

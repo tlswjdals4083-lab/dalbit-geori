@@ -9,8 +9,10 @@ const REPLY = { accept: '받음', decline: '쉼' }
 
 // A1 행사 대시보드 (F-A01~F-A07, F-A13)
 export default function Dashboard() {
-  const { ev } = useEvent()
+  const { ev, setJoined } = useEvent()
   const id = ev?.eventId
+  // 등록 행사가 여럿이라 고른 행사에 시연 조작이 적용된다(손님 화면의 참가 행사와 같은 저장 공간)
+  const [eventList] = usePoll(() => admin.get('/events'), 30000)
   const [sum, error, setSum] = usePoll(() => (id ? admin.get(`/events/${id}/summary`) : Promise.resolve(null)), 3000, [id])
   const [stores] = usePoll(() => (id ? admin.get(`/events/${id}/stores`) : Promise.resolve([])), 5000, [id])
   const [origin, setOrigin] = useState('2026-09-05T21:00')
@@ -51,6 +53,12 @@ export default function Dashboard() {
     <AdminLayout error={error}>
       <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div className="stack" style={{ '--gap': '6px' }}>
+          {eventList?.length > 1 && (
+            <select className="field" style={{ maxWidth: 360 }} aria-label="행사 고르기" value={id ?? ''}
+              onChange={(e) => { const x = eventList.find((v) => v.eventId === Number(e.target.value)); if (x) setJoined({ type: 'registered', eventId: x.eventId, name: x.name }) }}>
+              {eventList.map((v) => <option key={v.eventId} value={v.eventId}>{v.name}</option>)}
+            </select>
+          )}
           <h1 style={{ fontSize: 28 }}>{st?.name}</h1>
           <p className="sub">{st?.venue}, 종료 {st?.ended ? `${st.endedAt} (${st.endSource === 'manual' ? '직접 표시' : '자동 감지'})` : `${st?.scheduledEnd} 예정`}</p>
         </div>

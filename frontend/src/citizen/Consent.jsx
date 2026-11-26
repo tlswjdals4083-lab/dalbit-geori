@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { citizen, role } from '../api.js'
+import { citizen, joinedStore, role } from '../api.js'
 import { IconBack } from '../icons.jsx'
 import { Phone } from '../event.jsx'
 
@@ -20,7 +20,7 @@ export default function Consent() {
           { docType: 'citizen_station_stats', agreed: stats },
         ],
       })
-      nav('/home', { replace: true })
+      nav(joinedStore.get() ? '/home' : '/events', { replace: true }) // 참가 행사를 아직 안 골랐으면 행사 고르기부터
     } catch (e) {
       setError(e.message)
     }

@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { citizen } from '../api.js'
+import { Phone, useEvent } from '../event.jsx'
+import { IconPin, IconTicket } from '../icons.jsx'
+import { clock } from './parts.jsx'
+
+// 행사 고르기: 참가 중인 행사를 먼저 고르면 첫 화면이 그 행사장 주변(0~2정거장)으로 맞춰진다.
+// 등록 행사는 자리 맡기까지 되고, 서울 문화행사는 주변 맛집과 인파만 볼 수 있다.
+
+function dateLabel(e) {
+  const s = e.start.slice(5).replace('-', '.'), en = e.end.slice(5).replace('-', '.')
+  return s === en ? s : `${s} ~ ${en}`
+}
+
+function RegCard({ e, joined, onJoin }) {
+  return (
+    <article className="eventrow" style={{ alignItems: 'center' }}>
+      <span className="stack" style={{ '--gap': '4px', flex: 1, minWidth: 0 }}>
+        <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>
+          {e.phase === 'ongoing' && <span className="badge open">진행 중</span>}
+          {e.phase === 'ended' && <span className="badge closed">끝남</span>}
+          <span className="small sub">자리 맡기 되는 행사</span>
+        </span>
+        <b style={{ fontSize: 16 }}>{e.name}</b>
+        <span className="meta"><IconPin size={14} />{e.venue}</span>
+        <span className="small">{e.ended ? `${clock(e.endedAt)}에 끝남` : `${clock(e.scheduledEnd)} 종료 예정`}{e.mode === 'simulation' ? ', 시연' : ''}</span>
+      </span>
+      {joined
+        ? <span className="badge good">참가 중</span>
+        : <button className="btn small" onClick={() => onJoin({ type: 'registered', eventId: e.eventId, name: e.name })}>이 행사에 왔어요</button>}
+    </article>
+  )
+}
+
+export default function Events() {
+  const nav = useNavigate()
+  const { joined, setJoined } = useEvent()
+  const [q, setQ] = useState('')
+  const [query, setQuery] = useState('')
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(q.trim()), 300)
+    return () => clearTimeout(t)
+  }, [q])
+
+  useEffect(() => {
+    let live = true
+    citizen.get(`/events?q=${encodeURIComponent(query)}`).then((d) => { if (live) { setData(d); setError(null) } }, (e) => live && setError(e))
+    return () => { live = false }
+  }, [query])
+
+  function join(j) {
+    setJoined(j)
+    nav('/home')
+  }
+
+  const reg = data?.registered ?? []
+  const ongoing = reg.filter((e) => e.phase === 'ongoing')
+  const upcoming = reg.filter((e) => e.phase === 'upcoming')
+  const ended = reg.filter((e) => e.phase === 'ended')
+  const seoul = data?.seoul ?? []
+  const isJoined = (e) => joined?.type === 'registered' && joined.eventId === e.eventId
+  const isJoinedSeoul = (e) => joined?.type === 'seoul' && joined.title === e.title
+
+  return (
+    <Phone tabs>
+      <header className="homebar" style={{ paddingBottom: 6 }}>
+        <span className="stack" style={{ '--gap': '2px' }}>
+          <h1 style={{ fontSize: 22 }}>어느 행사에 왔어요?</h1>
+          <span className="small sub">고른 행사장 주변 1~2정거장의 식당과 인파를 보여 드려요</span>
+        </span>
+      </header>
+      <div style={{ padding: '4px 20px 8px' }}>
+        {joined && (
+          <div className="note" style={{ marginBottom: 10 }}>
+            지금 참가 중: <b>{joined.type === 'registered' ? joined.name : joined.title}</b>
+          </div>
+        )}
+        <input className="field strong" type="search" aria-label="행사 검색" placeholder="행사 이름이나 장소로 찾기" value={q} onChange={(e) => setQ(e.target.value)} maxLength={40} />
+      </div>
+      <main>
+        {error && <p className="pad error">행사 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
+        {!data && !error && <p className="pad sub">행사를 불러오는 중이에요</p>}
+        {data && reg.length === 0 && seoul.length === 0 && <p className="pad sub">"{query}"에 맞는 행사가 없어요.</p>}
+
+        {ongoing.length > 0 && <h2 className="listhead">진행 중인 행사</h2>}
+        {ongoing.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} />)}
+        {upcoming.length > 0 && <h2 className="listhead">참가할 수 있는 행사</h2>}
+        {upcoming.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} />)}
+        {ended.length > 0 && <h2 className="listhead">끝난 행사</h2>}
+        {ended.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} />)}
+
+        {seoul.length > 0 && (
+          <>
+            <h2 className="listhead" style={{ marginTop: 12 }}>서울 행사</h2>
+            <p className="listsub" style={{ paddingTop: 0 }}>주변 맛집과 인파를 볼 수 있어요. 자리 맡기는 위의 행사에서 돼요.</p>
+          </>
+        )}
+        {seoul.map((e, i) => (
+          <article key={i} className="eventrow">
+            {e.image ? <img src={e.image} alt="" className="eventimg" loading="lazy" /> : <span className="eventimg" />}
+            <span className="stack" style={{ '--gap': '5px', flex: 1, minWidth: 0 }}>
+              <span className="row" style={{ justifyContent: 'flex-start', gap: 6, flexWrap: 'wrap' }}>
+                {e.big && <span className="badge sig">대형</span>}
+                {e.ongoing && <span className="badge open">진행 중</span>}
+                <span className="small sub">{e.category}</span>
+              </span>
+              <b className="clamp2" style={{ fontSize: 16 }}>{e.title}</b>
+              <span className="meta"><IconPin size={14} />{e.place}{e.gu ? `, ${e.gu}` : ''}</span>
+              <span className="small">{dateLabel(e)}{e.free ? ', 무료' : ''}</span>
+              <span className="row" style={{ justifyContent: 'flex-start', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
+                {isJoinedSeoul(e)
+                  ? <span className="badge good">참가 중</span>
+                  : <button className="mini soft" onClick={() => join({ type: 'seoul', title: e.title, place: e.place, lat: e.lat, lng: e.lng })}>이 행사에 왔어요</button>}
+                {e.ticketUrl && (
+                  <a className="mini ticket" href={e.ticketUrl} target="_blank" rel="noopener noreferrer"><IconTicket size={15} />{e.free ? '신청·안내' : '예매하기'}</a>
+                )}
+              </span>
+            </span>
+          </article>
+        ))}
+        {seoul.length > 0 && <p className="pad small sub">출처: 서울시 문화행사 정보. 예매와 결제는 각 예매처 페이지에서 진행돼요.</p>}
+      </main>
+    </Phone>
+  )
+}

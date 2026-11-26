@@ -126,6 +126,17 @@ function store(key, value) {
   } catch { /* 저장소를 못 쓰면 매번 고른다 */ }
   return null
 }
+/**
+ * 참가 중인 행사(손님이 직접 고름, 이 휴대폰에만 기억).
+ * 등록 행사: {type: 'registered', eventId, name}, 서울 행사: {type: 'seoul', title, place, lat, lng}
+ */
+export const joinedStore = {
+  get: () => {
+    try { return JSON.parse(store('joinedEvent') ?? 'null') } catch { return null }
+  },
+  set: (j) => store('joinedEvent', j ? JSON.stringify(j) : null),
+}
+
 export const role = {
   get: () => store('role'),
   set: (r) => store('role', r),

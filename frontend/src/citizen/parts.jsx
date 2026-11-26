@@ -11,6 +11,7 @@ export const clock = (t) => {
 export const dist = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + 'km' : m + 'm')
 
 export function WaitBadge({ s }) {
+  if (s.status === 'info') return <span className="badge closed">앵콜골목 등록 가게</span>
   if (s.status === 'open' && s.crowded) return <span className="badge queue">바로 입장 {s.availableTables}팀, 지금 보는 사람이 많아요</span>
   if (s.status === 'open') return <span className="badge open">바로 입장 {s.availableTables}팀</span>
   if (s.status === 'queue') return <span className="badge queue">{s.waitingTeams > 0 ? `대기 ${s.waitingTeams}팀 ${s.waitMin}분` : '꽉 참'}</span>
@@ -36,8 +37,10 @@ export function BenefitLine({ text }) {
 
 /** 식당 목록 한 줄: 이름·별점 / 출구에서 몇 분 / 웨이팅·1인 금액 / (있으면) 오늘만 혜택 */
 export function StoreRow({ s }) {
+  // 서울 행사(등록 안 됨)에서는 자리 맡기가 안 돼서 상세로 가지 않는다
+  const Tag = s.status === 'info' ? 'div' : Link
   return (
-    <Link to={`/store/${s.storeId}`} className="listrow">
+    <Tag {...(s.status === 'info' ? {} : { to: `/store/${s.storeId}` })} className="listrow">
       <span style={{ position: 'relative', flex: 'none' }}>
         <Thumb src={s.photo} group={s.group} size={76} />
         {s.benefit && <span className="thumbtag">혜택</span>}
@@ -55,6 +58,6 @@ export function StoreRow({ s }) {
         </span>
         <BenefitLine text={s.benefit} />
       </span>
-    </Link>
+    </Tag>
   )
 }

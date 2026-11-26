@@ -1,15 +1,19 @@
 import { clock } from './citizen/parts.jsx'
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { citizen, usePoll } from './api.js'
+import { citizen, joinedStore, usePoll } from './api.js'
 import { IconHome, IconSeat, IconTicket, IconTrain } from './icons.jsx'
 
-// 현재 행사와 (시연 중이면) 가상 시각을 2초마다 받아 모든 화면이 같이 쓴다
+// 참가 중인 행사와 (시연 중이면) 가상 시각을 2초마다 받아 모든 화면이 같이 쓴다.
+// 서울 행사(등록 안 됨)를 골랐거나 아직 안 골랐으면 ev는 첫 등록 행사다(자리 맡기 화면들이 쓰는 기본값).
 const EventContext = createContext(null)
 
 export function EventProvider({ children }) {
-  const [ev, error] = usePoll(() => citizen.get('/events/current'), 2000)
-  return <EventContext.Provider value={{ ev, error }}>{children}</EventContext.Provider>
+  const [joined, setJoinedState] = useState(() => joinedStore.get())
+  const id = joined?.type === 'registered' ? joined.eventId : null
+  const [ev, error] = usePoll(() => citizen.get(id ? `/events/current?eventId=${id}` : '/events/current'), 2000, [id])
+  const setJoined = (j) => { joinedStore.set(j); setJoinedState(j) }
+  return <EventContext.Provider value={{ ev: ev && (!id || ev.eventId === id) ? ev : null, error, joined, setJoined }}>{children}</EventContext.Provider>
 }
 
 export function useEvent() {
@@ -18,8 +22,8 @@ export function useEvent() {
 
 /** 시연 행사일 때 화면 맨 위에 가상 시각을 보여 준다. */
 export function SimBar() {
-  const { ev } = useEvent()
-  if (!ev || ev.mode !== 'simulation') return null
+  const { ev, joined } = useEvent()
+  if (!ev || ev.mode !== 'simulation' || joined?.type === 'seoul') return null // 서울 행사는 실제 시각
   return (
     <div className="simbar" role="status">
       시연 {clock(ev.nowText)}{ev.simPaused ? ' 멈춤' : ` ${ev.simSpeed}배속`}
@@ -33,7 +37,7 @@ function TabBar() {
   return (
     <nav className="tabbar" aria-label="주요 메뉴">
       <NavLink to="/home" className={on(['/home', '/store'])}><IconHome /><span>홈</span></NavLink>
-      <NavLink to="/events" className={on(['/events'])}><IconTicket /><span>서울 행사</span></NavLink>
+      <NavLink to="/events" className={on(['/events'])}><IconTicket /><span>행사</span></NavLink>
       <NavLink to="/mine" className={on(['/mine', '/hold', '/queue'])}><IconSeat /><span>내 자리</span></NavLink>
       <NavLink to="/pick" className={on(['/pick'])}><IconTrain /><span>집 방향</span></NavLink>
     </nav>

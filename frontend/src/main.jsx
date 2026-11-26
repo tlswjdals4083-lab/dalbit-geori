@@ -11,7 +11,7 @@ import Privacy from './citizen/Privacy.jsx'
 import PickDest from './citizen/PickDest.jsx'
 import Home from './citizen/Home.jsx'
 import Mine from './citizen/Mine.jsx'
-import SeoulEvents from './citizen/SeoulEvents.jsx'
+import Events from './citizen/Events.jsx'
 import StoreDetail from './citizen/StoreDetail.jsx'
 import HoldPage from './citizen/HoldPage.jsx'
 import QueuePage from './citizen/QueuePage.jsx'
@@ -55,7 +55,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/home" element={<Home />} />
           <Route path="/list/:group" element={<Navigate to="/home" replace />} />
           <Route path="/mine" element={<Mine />} />
-          <Route path="/events" element={<SeoulEvents />} />
+          <Route path="/events" element={<Events />} />
           <Route path="/wait" element={<Navigate to="/home" replace />} />
           <Route path="/recs" element={<Navigate to="/home" replace />} />
           <Route path="/store/:storeId" element={<StoreDetail />} />

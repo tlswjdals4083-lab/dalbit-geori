@@ -45,6 +45,10 @@ public class EventService {
         .orElseThrow(() -> ApiException.notFound("EVENT_NOT_FOUND", "진행 중인 행사가 없어요"));
   }
 
+  public java.util.List<Event> all() {
+    return events.findAll();
+  }
+
   public Event get(Long id) {
     return events.findById(id)
         .orElseThrow(() -> ApiException.notFound("EVENT_NOT_FOUND", "행사를 찾을 수 없어요"));

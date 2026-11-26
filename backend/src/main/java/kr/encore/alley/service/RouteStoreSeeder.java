@@ -1,6 +1,7 @@
 package kr.encore.alley.service;
 
 import java.time.LocalDateTime;
+import java.util.*;
 import kr.encore.alley.common.Util;
 import kr.encore.alley.domain.*;
 import kr.encore.alley.domain.Repos.*;
@@ -45,16 +46,37 @@ public class RouteStoreSeeder {
     {"신림", "신림순대타운", "한식", "백순대와 볶음", 10, 4, "2인 이상 음료수 서비스", "3번 출구", 4, 140, 100},
     {"천호", "천호쭈꾸미", "한식", "매운 쭈꾸미볶음", 7, 2, null, "7번 출구", 4, -120, 110},
     {"수유", "수유호프", "호프", "옛날 통닭과 생맥주", 6, 3, null, "4번 출구", 3, 120, -90},
+    // DDP 나이트 페스타 주변(0~2정거장)
+    {"동대문역사문화공원", "DDP앞포차", "포차", "DDP 바로 앞 실내 포차", 10, 4, "공연 끝나고 1시간 어묵탕 반값", "1번 출구", 3, 150, 120},
+    {"동대문역사문화공원", "광희동양꼬치", "고깃집", "양꼬치와 마라탕", 8, 3, null, "5번 출구", 4, -130, -110},
+    {"을지로4가", "을지로노가리", "호프", "노가리와 생맥주, 골목 야외석", 12, 5, "2인 이상 노가리 서비스", "10번 출구", 3, 120, -80},
+    {"신당", "신당떡볶이", "분식", "즉석떡볶이 골목", 8, 3, null, "8번 출구", 4, -120, 100},
+    {"청구", "청구곱창", "고깃집", "곱창과 막창", 6, 2, null, "3번 출구", 3, 110, 90},
+    // 잠실 종합운동장 콘서트 주변(0~2정거장)
+    {"종합운동장", "운동장앞치킨", "호프", "공연 날 단골 치킨집", 10, 4, "콘서트 티켓 보여 주면 음료 서비스", "9번 출구", 4, -150, 120},
+    {"종합운동장", "종합운동장국밥", "한식", "24시간 국밥", 8, 3, null, "6번 출구", 3, 130, -100},
+    {"잠실새내", "새내포차", "포차", "새마을시장 골목 포차", 10, 4, null, "4번 출구", 3, 120, 90},
+    {"삼성", "삼성역고깃집", "고깃집", "숯불 소고기", 8, 3, null, "5번 출구", 4, -130, 110},
+    {"봉은사", "봉은사분식", "분식", "김밥과 라면", 4, 2, "음식 하나 서비스", "1번 출구", 3, 110, -90},
+    {"삼전", "삼전닭갈비", "닭갈비", "철판 닭갈비", 7, 3, null, "2번 출구", 4, -110, 100},
+  };
+
+  /** 시연 행사: {이름, 장소, 위도, 경도, 행사장 역, 도시데이터 장소명, 예정 종료(시), (분)} */
+  static final Object[][] EVENTS = {
+    {"DDP 나이트 페스타 (시연)", "동대문디자인플라자(DDP)", 37.5665, 127.0092, "동대문역사문화공원", "DDP(동대문디자인플라자)", 22, 0},
+    {"잠실 종합운동장 콘서트 (시연)", "잠실종합운동장", 37.5153, 127.0728, "종합운동장", "잠실종합운동장", 21, 40},
   };
 
   private final EventRepo events;
   private final StationRepo stations;
   private final StoreRepo stores;
   private final StoreDayRepo days;
+  private final AreaService area;
   private final boolean seedDemo;
 
-  public RouteStoreSeeder(EventRepo events, StationRepo stations, StoreRepo stores, StoreDayRepo days,
+  public RouteStoreSeeder(EventRepo events, StationRepo stations, StoreRepo stores, StoreDayRepo days, AreaService area,
       @Value("${app.seed-demo:true}") boolean seedDemo) {
+    this.area = area;
     this.events = events;
     this.stations = stations;
     this.stores = stores;
@@ -103,5 +125,46 @@ public class RouteStoreSeeder {
       made++;
     }
     if (made > 0) log.info("집 가는 길 시연 가게 {}곳을 만들었어요", made);
+    for (Object[] r : EVENTS) {
+      if (events.findAll().stream().anyMatch(x -> x.name.equals(r[0]))) continue;
+      Station st = all.stream().filter(x -> x.name.equals(r[4])).findFirst().orElse(null);
+      if (st == null) continue;
+      Event n = new Event();
+      n.name = (String) r[0];
+      n.venueName = (String) r[1];
+      n.venueLat = (double) r[2];
+      n.venueLng = (double) r[3];
+      n.originStationId = st.id;
+      n.cityArea = (String) r[5];
+      n.serviceDate = e.serviceDate;
+      n.scheduledEnd = e.serviceDate.atTime((int) r[6], (int) r[7]);
+      n.scenarioEndAt = n.scheduledEnd.plusMinutes(4);
+      n.mode = "simulation";
+      n.simOriginAt = e.serviceDate.atTime(21, 0);
+      n.simAnchorVirtual = n.simOriginAt;
+      n.simAnchorReal = java.time.Instant.now();
+      n.simPaused = true;
+      n.simSpeed = 10;
+      events.save(n);
+      log.info("시연 행사 {}를 만들었어요", n.name);
+    }
+    // 행사마다 행사장 2정거장 안 가게가 그 행사에 참여(받을게요)하게 한다
+    Map<Long, String> names = new HashMap<>();
+    all.forEach(s -> names.put(s.id, s.name));
+    for (Event ev : events.findAll()) {
+      List<SubwayRouteService.Near> near = area.near(area.venueStation(ev), ev.venueLat, ev.venueLng);
+      for (Store s : stores.findAll()) {
+        if (!"verified".equals(s.verifyStatus) || AreaService.hopOf(s, near, names) < 0) continue;
+        if (days.findByEventIdAndStoreId(ev.id, s.id).isPresent()) continue;
+        StoreDay d = new StoreDay();
+        d.eventId = ev.id;
+        d.storeId = s.id;
+        d.reply = "accept";
+        d.repliedAt = ev.serviceDate.atTime(20, 10);
+        d.freeTables = Math.max(1, Math.round(s.tableCount * 0.4f));
+        d.repliedFreeTables = d.freeTables;
+        days.save(d);
+      }
+    }
   }
 }

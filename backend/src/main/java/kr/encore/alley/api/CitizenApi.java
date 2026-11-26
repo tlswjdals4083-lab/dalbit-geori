@@ -34,14 +34,16 @@ public class CitizenApi {
   private final SubwayRouteService subway;
   private final LastTrainService lastTrains;
   private final PushSubRepo pushSubs;
+  private final AreaService area;
   /** 시연 때만 가게 QR 값을 손님 화면에 내려 "QR 찍기(시연)" 버튼을 쓴다. 실제 운영에선 가게에 가서 찍어야 한다. */
   @org.springframework.beans.factory.annotation.Value("${app.demo-links:true}")
   boolean demoLinks;
 
   public CitizenApi(EventService events, SeatService seats, RecommendService recs, ConsentService consents,
       StationRepo stations, StoreRepo stores, StoreDayRepo days, TripRepo trips, HoldRepo holds,
-      QueueRepo queue, ActivityRepo acts, MenuRepo menus, ReviewRepo reviews, WalkRouteService walkRoutes, SeoulDataService seoul, StationStatRepo stationStats, SubwayRouteService subway, LastTrainService lastTrains, PushSubRepo pushSubs) {
+      QueueRepo queue, ActivityRepo acts, MenuRepo menus, ReviewRepo reviews, WalkRouteService walkRoutes, SeoulDataService seoul, StationStatRepo stationStats, SubwayRouteService subway, LastTrainService lastTrains, PushSubRepo pushSubs, AreaService area) {
     this.pushSubs = pushSubs;
+    this.area = area;
     this.subway = subway;
     this.lastTrains = lastTrains;
     this.events = events;
@@ -110,12 +112,21 @@ public class CitizenApi {
   /** 추천 동선이 타는 덜 붐비는 역(시연값). 실제로는 동선 API가 정한다. */
   static final Map<String, Object> CALM_BOARD = Map.of("name", "여의나루", "lat", 37.5271, "lng", 126.9329);
 
+  /** 행사마다 덜 붐비는 탈 역: 여의도는 여의나루, 다른 행사는 1정거장 역 중 첫 번째(없으면 행사장 역) */
+  Map<String, Object> calmBoard(Event e) {
+    String origin = area.venueStation(e);
+    if ("여의도".equals(origin)) return CALM_BOARD;
+    return area.near(origin, e.venueLat, e.venueLng).stream().filter(n -> n.hop() == 1).findFirst()
+        .or(() -> area.near(origin, e.venueLat, e.venueLng).stream().findFirst())
+        .map(n -> Map.<String, Object>of("name", n.name(), "lat", n.lat(), "lng", n.lng())).orElse(CALM_BOARD);
+  }
+
   @GetMapping("/events/current")
-  public Map<String, Object> current() {
-    Event e = events.current();
+  public Map<String, Object> current(@RequestParam(required = false) Long eventId) {
+    Event e = eventId == null ? events.current() : events.get(eventId);
     Map<String, Object> m = status(e);
     stations.findById(e.originStationId).ifPresent(o -> m.put("originStation", Map.of("name", o.name, "lat", o.lat, "lng", o.lng, "lineColor", o.lineColor)));
-    m.put("calmBoard", CALM_BOARD);
+    m.put("calmBoard", calmBoard(e));
     Map<String, Object> live = seoul.city(e.cityArea);
     if (!live.isEmpty()) {
       Map<String, Object> l = new LinkedHashMap<>();
@@ -187,8 +198,7 @@ public class CitizenApi {
   }
 
   boolean knownPoint(double lat, double lng) {
-    Event e = events.current();
-    if (Util.meters(lat, lng, e.venueLat, e.venueLng) < 30
+    if (events.all().stream().anyMatch(e -> Util.meters(lat, lng, e.venueLat, e.venueLng) < 30)
         || Util.meters(lat, lng, (double) CALM_BOARD.get("lat"), (double) CALM_BOARD.get("lng")) < 30) return true;
     return stores.findAll().stream().anyMatch(s -> Util.meters(lat, lng, s.lat, s.lng) < 30)
         || stations.findAll().stream().anyMatch(s -> Util.meters(lat, lng, s.lat, s.lng) < 30);
@@ -262,12 +272,13 @@ public class CitizenApi {
     String oc = String.valueOf(seoul.city(e.originCityArea).getOrDefault("congest", ""));
     String cc = String.valueOf(seoul.city(e.cityArea).getOrDefault("congest", ""));
     Board fast = new Board(origin.name, origin.lat, origin.lng, oc, null);
-    String calmName = (String) CALM_BOARD.get("name");
+    Map<String, Object> cb = calmBoard(e);
+    String calmName = (String) cb.get("name");
     // 역별 승하차 자료에 무정차로 표시된 역은 행사 시간(19~22시)에 추천하지 않는다
     int hour = EventService.now(e).getHour();
     boolean calmBlocked = hour >= 19 && hour < 22 && stationStats.findByEventIdOrderByRatioDesc(e.id).stream()
         .anyMatch(st -> st.blocked && st.station.equals(calmName));
-    Board calm = new Board(calmName, (double) CALM_BOARD.get("lat"), (double) CALM_BOARD.get("lng"), cc, null);
+    Board calm = new Board(calmName, (double) cb.get("lat"), (double) cb.get("lng"), cc, null);
     Board rec;
     if (calmBlocked) rec = new Board(fast.name(), fast.lat(), fast.lng(), oc, calmName + "역은 22시까지 무정차라 " + fast.name() + "역에서 타요");
     else if (SeoulDataService.congestRank(cc) > SeoulDataService.congestRank(oc)) rec = new Board(fast.name(), fast.lat(), fast.lng(), oc, calmName + " 쪽이 더 붐벼서 " + fast.name() + "역을 추천해요");
@@ -383,22 +394,21 @@ public class CitizenApi {
     Optional<Trip> myTrip = Util.isUuid(dev) ? trips.findFirstByEventIdAndDeviceIdOrderByIdDesc(e.id, dev) : Optional.empty();
     double[] board = myTrip.filter(t -> t.boardLat != null).map(t -> new double[] {t.boardLat, t.boardLng})
         .orElseGet(() -> myTrip.map(t -> "fastest".equals(t.routeKind)).orElse(false) ? new double[] {origin.lat, origin.lng}
-            : new double[] {(double) CALM_BOARD.get("lat"), (double) CALM_BOARD.get("lng")});
+            : new double[] {(double) calmBoard(e).get("lat"), (double) calmBoard(e).get("lng")});
     List<Station> allStations = stations.findAll();
     Map<Long, String> stationNames = new HashMap<>();
     allStations.forEach(s -> stationNames.put(s.id, s.name));
-    // 집 가는 길: 갈아타는 역들과 내리는 역(가는 순서대로)
+    // 행사장 주변: 행사장 역에서 0~2정거장 역 근처(분산). 집 가는 길: 갈아타는 역들과 내리는 역(가는 순서대로)
+    List<SubwayRouteService.Near> near = area.near(area.venueStation(e), e.venueLat, e.venueLng);
     List<String> stops = dest.map(d -> routeStops(myTrip.map(t -> t.boardName).orElse(origin.name), board, d, origin)).orElse(List.of());
     List<Map<String, Object>> out = new ArrayList<>();
     for (Store s : stores.findAll()) {
       if (!s.active || !"verified".equals(s.verifyStatus)) continue; // 인증 전 가게는 손님에게 안 보임
-      boolean atOrigin = Objects.equals(s.stationId, e.originStationId);
+      int hop = AreaService.hopOf(s, near, stationNames);
+      boolean atOrigin = hop >= 0;
       int stop = atOrigin ? -1 : stopIndex(s, stops, stationNames, allStations);
       boolean atHome = stop >= 0;
       if (!atOrigin && !atHome) continue;
-      if (atOrigin && dest.isPresent()
-          && segmentMeters(s.lat, s.lng, e.venueLat, e.venueLng, board[0], board[1]) > ON_PATH_M
-          && Util.meters(s.lat, s.lng, board[0], board[1]) > ON_PATH_M) continue; // 집 가는 길에서 벗어난 가게
       String g = groupOf(s.category);
       if (!"all".equals(group) && !group.equals(g)) continue;
       StoreDay d = days.findByEventIdAndStoreId(e.id, s.id).orElse(null);
@@ -408,7 +418,7 @@ public class CitizenApi {
       String status = !open ? "closed" : avail > 0 ? "open" : d.queueOpen ? "queue" : "closed";
       boolean crowded = "open".equals(status) && e.endedAt != null
           && RecommendService.crowded(acts.recentViewers(e.id, s.id, now.minusMinutes(RecommendService.VIEW_WINDOW_MIN), dev), avail);
-      String stopName = atHome ? stops.get(stop) : origin.name;
+      String stopName = atHome ? stops.get(stop) : AreaService.stopOf(s, near, stationNames, hop);
       long meters = Math.round(allStations.stream().filter(st -> st.name.equals(stopName))
           .mapToDouble(st -> Util.meters(st.lat, st.lng, s.lat, s.lng)).min().orElse(0));
       Map<String, Object> m = new LinkedHashMap<>();
@@ -421,7 +431,8 @@ public class CitizenApi {
       // along: venue(행사장 주변) / transfer(갈아타는 역) / home(내리는 역), stop: 그 역 이름, stopIndex: 가는 순서
       m.put("along", !atHome ? "venue" : stop == stops.size() - 1 ? "home" : "transfer");
       m.put("stop", stopName);
-      m.put("stopIndex", stop);
+      m.put("stopIndex", atHome ? stop : hop - 10); // 행사장 주변(정거장 순) → 집 가는 길(가는 순)
+      m.put("hop", hop);
       m.put("where", Util.exitLabel(stopName, s.exitName));
       m.put("distanceM", meters);
       m.put("walkMin", s.walkMin);
@@ -484,19 +495,6 @@ public class CitizenApi {
       case "queue" -> 2;
       default -> 3;
     };
-  }
-
-  /** 집 가는 길 주변으로 보는 거리(m) */
-  static final double ON_PATH_M = 350;
-
-  /** 점 P에서 선분 AB까지의 거리(m). 좁은 구역이라 평면으로 근사한다. */
-  static double segmentMeters(double pLat, double pLng, double aLat, double aLng, double bLat, double bLng) {
-    double k = Math.cos(Math.toRadians(aLat)) * 111320, m = 110540;
-    double px = (pLng - aLng) * k, py = (pLat - aLat) * m, bx = (bLng - aLng) * k, by = (bLat - aLat) * m;
-    double len2 = bx * bx + by * by;
-    double t = len2 == 0 ? 0 : Math.max(0, Math.min(1, (px * bx + py * by) / len2));
-    double dx = px - t * bx, dy = py - t * by;
-    return Math.sqrt(dx * dx + dy * dy);
   }
 
   static String firstPhoto(Store s) {
@@ -628,13 +626,13 @@ public class CitizenApi {
 
   @PostMapping("/holds/{holdId}/visit")
   public Map<String, Object> visit(@RequestHeader("X-Device-Id") String dev, @PathVariable Long holdId, @RequestBody VisitReq req) {
-    Event e = events.current();
+    Event e = holdEvent(holdId);
     return holdDto(e, seats.visit(e, device(dev), holdId, req.qrCode()));
   }
 
   @PostMapping("/holds/{holdId}/depart")
   public Map<String, Object> depart(@RequestHeader("X-Device-Id") String dev, @PathVariable Long holdId) {
-    Event e = events.current();
+    Event e = holdEvent(holdId);
     return holdDto(e, seats.depart(e, device(dev), holdId));
   }
 
@@ -667,7 +665,7 @@ public class CitizenApi {
 
   @DeleteMapping("/holds/{holdId}")
   public Map<String, Object> cancel(@RequestHeader("X-Device-Id") String dev, @PathVariable Long holdId) {
-    seats.cancelHold(events.current(), device(dev), holdId);
+    seats.cancelHold(holdEvent(holdId), device(dev), holdId);
     return Map.of("ok", true);
   }
 
@@ -716,13 +714,22 @@ public class CitizenApi {
 
   @PostMapping("/queue/{queueId}/accept")
   public Map<String, Object> accept(@RequestHeader("X-Device-Id") String dev, @PathVariable Long queueId) {
-    Event e = events.current();
+    Event e = queueEvent(queueId);
     return holdDto(e, seats.acceptOffer(e, device(dev), queueId));
   }
 
   @DeleteMapping("/queue/{queueId}")
   public Map<String, Object> leave(@RequestHeader("X-Device-Id") String dev, @PathVariable Long queueId) {
-    seats.leaveQueue(events.current(), device(dev), queueId);
+    seats.leaveQueue(queueEvent(queueId), device(dev), queueId);
     return Map.of("ok", true);
+  }
+
+  /** 자리·줄 기록이 속한 행사(행사가 여러 개라 기록에서 찾는다). 없으면 첫 행사 → 이어지는 검사가 NOT_FOUND를 낸다. */
+  Event holdEvent(Long holdId) {
+    return holds.findById(holdId).map(h -> events.get(h.eventId)).orElseGet(events::current);
+  }
+
+  Event queueEvent(Long queueId) {
+    return queue.findById(queueId).map(q -> events.get(q.eventId)).orElseGet(events::current);
   }
 }

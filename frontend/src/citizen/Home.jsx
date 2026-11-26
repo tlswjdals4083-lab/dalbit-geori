@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { citizen, role, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconAlert, IconSun, IconTrain } from '../icons.jsx'
 import { StoreRow, clock } from './parts.jsx'
-import { CongestionMap } from './Congestion.jsx'
+import { AreaMap, LeaveCard, groupByStop, hopLabel } from './Area.jsx'
 import { useInstall } from '../install.js'
 import PushOptIn from './PushOptIn.jsx'
 
-// 첫 화면: 집 방향 + 식당 목록.
-// 집 방향을 정하기 전에는 행사장 주변 식당, 정한 뒤에는 집 가는 길(출발역 근처 + 내리는 역 근처) 식당.
+// 첫 화면: 참가 중인 행사 → 행사장 주변(0~2정거장) 인파와 식당 → 집 가는 길 식당.
+// 행사장 바로 앞이 붐비면 1~2정거장 떨어진 가게로 나눠 가도록 역마다 인파를 함께 보여 준다.
 function left(now, last) {
   if (!now || !last) return null
   const [nh, nm] = now.split(':').map(Number)
@@ -20,13 +20,34 @@ function left(now, last) {
 }
 
 export default function Home() {
-  const { ev } = useEvent()
+  const { joined } = useEvent()
+  if (!joined) return <Navigate to="/events" replace />
+  return joined.type === 'seoul' ? <SeoulHome joined={joined} /> : <EventHome />
+}
+
+/** 행사장 주변 식당: 행사장 앞 → 1정거장 → 2정거장, 역마다 지금 인파 */
+function NearList({ list, area }) {
+  const groups = groupByStop([...list].sort((a, b) => a.hop - b.hop))
+  const spot = (name) => area?.spots?.find((s) => s.name === name)
+  return groups.map((g) => (
+    <div key={g.stop}>
+      <p className="listsub">
+        {g.stop}역, {hopLabel(g.hop)}{spot(g.stop)?.level ? <span>, 지금 <b>{spot(g.stop).level}</b></span> : null}
+      </p>
+      {g.items.map((s) => <StoreRow key={s.storeId} s={s} />)}
+    </div>
+  ))
+}
+
+function EventHome() {
+  const { ev, joined } = useEvent()
   const [trip, setTrip] = useState(undefined)
   const [showClosed, setShowClosed] = useState(false)
   const [dealOnly, setDealOnly] = useState(false)
   const nav = useNavigate()
   const [canInstall, install] = useInstall()
   const [list] = usePoll(() => (ev && trip !== undefined ? citizen.get(`/events/${ev.eventId}/stores`) : Promise.resolve(null)), 8000, [ev?.eventId, trip?.tripId, trip === undefined])
+  const [area] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/area`) : Promise.resolve(null)), 10000, [ev?.eventId])
 
   useEffect(() => {
     if (ev) citizen.get(`/events/${ev.eventId}/trips/me`).then(setTrip, () => setTrip(null))
@@ -38,18 +59,16 @@ export default function Home() {
   const closed = list?.filter((s) => s.status === 'closed') ?? []
   const near = open.filter((s) => !s.nearHome)
   // 집 가는 길 가게를 역별로(가는 순서: 갈아타는 역 → 내리는 역)
-  const stops = []
-  open.filter((s) => s.nearHome).sort((a, b) => a.stopIndex - b.stopIndex).forEach((s) => {
-    const g = stops.find((x) => x.stop === s.stop)
-    if (g) g.items.push(s)
-    else stops.push({ stop: s.stop, along: s.along, items: [s] })
-  })
+  const stops = groupByStop(open.filter((s) => s.nearHome).sort((a, b) => a.stopIndex - b.stopIndex))
   const homeCount = stops.reduce((n, g) => n + g.items.length, 0)
 
   return (
     <Phone tabs>
       <header className="homebar">
-        <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>앵콜골목</span>
+        <span className="stack" style={{ '--gap': '2px', minWidth: 0 }}>
+          <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>앵콜골목</span>
+          <Link to="/events" className="small" style={{ color: 'var(--ink)' }}>{ev?.name ?? joined.name} <u>바꾸기</u></Link>
+        </span>
         <span className={'pill' + (ev?.ended ? ' hot' : '')}>{ev ? `지금 ${clock(ev.nowText)}, ${ev.ended ? '행사 끝남' : `${ev.scheduledEnd} 종료 예정`}` : ''}</span>
       </header>
 
@@ -63,6 +82,13 @@ export default function Home() {
           {ev.live.alerts?.length > 0 && (
             <div className="livealert" role="alert"><IconAlert size={16} /><span>{ev.live.alerts[0]}</span></div>
           )}
+        </div>
+      )}
+
+      {ev && (
+        <div style={{ padding: '0 20px 10px' }} className="stack">
+          <AreaMap center={[ev.venueLat, ev.venueLng]} venueName={ev.venue} area={area} />
+          {!ev.ended && <LeaveCard area={area} />}
         </div>
       )}
 
@@ -87,10 +113,6 @@ export default function Home() {
         {ev && !ev.ended && <div style={{ paddingTop: 8 }}><PushOptIn eventId={ev.eventId} /></div>}
       </div>
 
-      <div style={{ padding: '4px 20px 8px' }}>
-        <CongestionMap ev={ev} />
-      </div>
-
       <main>
         <h2 className="listhead">행사장 주변 식당 {list && <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{near.length}</span>}</h2>
         {!list && <p className="pad sub">식당을 불러오는 중이에요</p>}
@@ -101,7 +123,7 @@ export default function Home() {
           </div>
         )}
         {list && near.length === 0 && <p className="pad sub">행사장 주변에는 지금 손님을 받는 식당이 없어요.</p>}
-        {near.map((s) => <StoreRow key={s.storeId} s={s} />)}
+        <NearList list={near} area={area} />
         {trip && list && (
           <>
             <h2 className="listhead" style={{ marginTop: 16 }}>집 가는 길 식당 <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{homeCount}</span></h2>
@@ -125,6 +147,35 @@ export default function Home() {
           {canInstall && <button className="linkbtn" onClick={install}>앱으로 설치</button>}
           <Link to="/privacy">개인정보 처리방침</Link>
         </div>
+      </main>
+    </Phone>
+  )
+}
+
+/** 서울 행사(등록 안 됨): 행사장 주변 인파와 등록 가게를 보기만 한다 */
+function SeoulHome({ joined }) {
+  const q = `lat=${joined.lat}&lng=${joined.lng}`
+  const [area, areaErr] = usePoll(() => citizen.get(`/places/area?${q}`), 60000, [q])
+  const [list, listErr] = usePoll(() => citizen.get(`/places/stores?${q}`), 60000, [q])
+  return (
+    <Phone tabs>
+      <header className="homebar">
+        <span className="stack" style={{ '--gap': '2px', minWidth: 0 }}>
+          <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>앵콜골목</span>
+          <Link to="/events" className="small clamp2" style={{ color: 'var(--ink)' }}>{joined.title} <u>바꾸기</u></Link>
+        </span>
+      </header>
+      <div style={{ padding: '0 20px 10px' }} className="stack">
+        <AreaMap center={[joined.lat, joined.lng]} venueName={joined.place} area={area} />
+        <p className="note" style={{ margin: 0 }}>이 행사는 앵콜골목 등록 행사가 아니라 자리 맡기는 안 돼요. 주변 등록 가게와 인파만 보여 드려요.</p>
+      </div>
+      <main>
+        <h2 className="listhead">행사장 주변 식당 {list && <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{list.length}</span>}</h2>
+        {(areaErr || listErr) && <p className="pad error">주변 정보를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
+        {!list && !listErr && <p className="pad sub">식당을 불러오는 중이에요</p>}
+        {list && list.length === 0 && <p className="pad sub">이 행사장 1~2정거장 안에는 아직 등록 가게가 없어요.</p>}
+        {list && <NearList list={list} area={area} />}
+        <div className="homefoot"><Link to="/privacy">개인정보 처리방침</Link></div>
       </main>
     </Phone>
   )
