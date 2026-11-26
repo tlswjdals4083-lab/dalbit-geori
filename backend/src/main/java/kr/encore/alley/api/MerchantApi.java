@@ -28,9 +28,16 @@ public class MerchantApi {
   private final HoldRepo holds;
   private final QueueRepo queue;
   private final SeoulDataService seoul;
+  private final StationRepo stations;
+  private final MenuRepo menus;
+  private final PhotoRepo photos;
 
   public MerchantApi(EventService events, SeatService seats, ConsentService consents, MerchantLinkRepo links,
-      StoreRepo stores, StoreDayRepo days, HoldRepo holds, QueueRepo queue, SeoulDataService seoul) {
+      StoreRepo stores, StoreDayRepo days, HoldRepo holds, QueueRepo queue, SeoulDataService seoul,
+      StationRepo stations, MenuRepo menus, PhotoRepo photos) {
+    this.stations = stations;
+    this.menus = menus;
+    this.photos = photos;
     this.events = events;
     this.seats = seats;
     this.consents = consents;
@@ -69,7 +76,114 @@ public class MerchantApi {
     m.put("setupDone", s.benefitText != null || s.tableCount > 0);
     m.put("verifyStatus", s.verifyStatus);
     m.put("verifyNote", s.verifyNote);
+    // 가게 정보(손님 화면에 보이는 것)
+    m.put("intro", s.intro);
+    m.put("avgPrice", s.avgPrice);
+    m.put("exitName", s.exitName);
+    m.put("address", s.address);
+    m.put("lat", s.lat);
+    m.put("lng", s.lng);
+    m.put("stationName", s.stationId == null ? null : stations.findById(s.stationId).map(x -> x.name).orElse(null));
+    m.put("walkMin", s.walkMin);
+    m.put("photoUrls", photoList(s));
+    m.put("menus", menus.findByStoreIdOrderBySortOrderAsc(s.id).stream().map(x -> {
+      Map<String, Object> mm = new LinkedHashMap<>();
+      mm.put("name", x.name);
+      mm.put("description", x.description);
+      mm.put("price", x.price);
+      mm.put("signature", x.signature);
+      mm.put("photoUrl", x.photoUrl);
+      return mm;
+    }).toList());
     return m;
+  }
+
+  static List<String> photoList(Store s) {
+    return s.photoUrls == null || s.photoUrls.isBlank() ? List.of()
+        : Arrays.stream(s.photoUrls.split(",")).map(String::strip).filter(x -> !x.isEmpty()).toList();
+  }
+
+  static final List<String> CATEGORIES = List.of("한식", "고깃집", "닭갈비", "술집", "호프", "포차", "횟집", "분식");
+  static final java.util.regex.Pattern PHOTO_URL = java.util.regex.Pattern.compile("/api/v1/photos/(\\d+)");
+  static final java.util.regex.Pattern DATA_URL = java.util.regex.Pattern.compile("^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$");
+
+  /** 이 가게가 올린 사진 주소만 받는다(다른 가게 사진이나 바깥 주소를 걸지 못하게) */
+  String ownPhoto(Store s, String url) {
+    if (url == null || url.isBlank()) return null;
+    java.util.regex.Matcher mt = PHOTO_URL.matcher(url.strip());
+    if (!mt.matches() || photos.findById(Long.valueOf(mt.group(1))).filter(p -> p.storeId.equals(s.id)).isEmpty())
+      throw ApiException.bad("BAD_PHOTO", "이 가게에서 올린 사진만 쓸 수 있어요");
+    return url.strip();
+  }
+
+  public record PhotoReq(String dataUrl) {}
+
+  /** 사진 올리기: 화면이 줄여 보낸 JPEG·PNG·WebP(data URL), 800KB까지, 가게당 40장까지 */
+  @PostMapping("/photos")
+  @Transactional
+  public Map<String, Object> uploadPhoto(@RequestHeader("X-Merchant-Token") String token, @RequestBody PhotoReq req) {
+    Store s = auth(token, true);
+    String d = req == null || req.dataUrl() == null ? "" : req.dataUrl();
+    java.util.regex.Matcher mt = DATA_URL.matcher(d);
+    if (!mt.matches()) throw ApiException.bad("BAD_PHOTO", "JPG, PNG, WebP 사진만 올릴 수 있어요");
+    if (photos.countByStoreId(s.id) >= 40) throw ApiException.bad("TOO_MANY_PHOTOS", "사진은 가게당 40장까지 올릴 수 있어요");
+    byte[] bytes;
+    try {
+      bytes = Base64.getDecoder().decode(mt.group(2));
+    } catch (IllegalArgumentException ex) {
+      throw ApiException.bad("BAD_PHOTO", "사진 파일을 읽지 못했어요");
+    }
+    if (bytes.length > 800_000) throw ApiException.bad("PHOTO_TOO_BIG", "사진이 너무 커요(800KB까지)");
+    if (!looksLikeImage(bytes, mt.group(1))) throw ApiException.bad("BAD_PHOTO", "사진 파일이 아니에요");
+    Photo p = new Photo();
+    p.storeId = s.id;
+    p.contentType = mt.group(1);
+    p.data = bytes;
+    p.createdAt = Instant.now();
+    photos.save(p);
+    return Map.of("url", "/api/v1/photos/" + p.id);
+  }
+
+  /** 파일 앞부분이 정말 그 형식인지(확장자만 바꾼 파일 거르기) */
+  static boolean looksLikeImage(byte[] b, String type) {
+    if (b.length < 12) return false;
+    return switch (type) {
+      case "image/jpeg" -> (b[0] & 0xff) == 0xFF && (b[1] & 0xff) == 0xD8;
+      case "image/png" -> (b[0] & 0xff) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
+      case "image/webp" -> b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
+      default -> false;
+    };
+  }
+
+  public record MenuReq(String name, String description, Integer price, Boolean signature, String photoUrl) {}
+
+  /** 메뉴 전체 저장(보낸 목록으로 바꾼다). 20개까지 */
+  @PutMapping("/menus")
+  @Transactional
+  public Map<String, Object> saveMenus(@RequestHeader("X-Merchant-Token") String token, @RequestBody List<MenuReq> req) {
+    Store s = auth(token, true);
+    if (req == null || req.size() > 20) throw ApiException.bad("TOO_MANY_MENUS", "메뉴는 20개까지 넣을 수 있어요");
+    List<Menu> out = new ArrayList<>();
+    for (MenuReq r : req) {
+      String name = r.name() == null ? "" : r.name().strip();
+      if (name.isEmpty() || name.length() > 40) throw ApiException.bad("BAD_MENU", "메뉴 이름은 1~40자예요");
+      int price = r.price() == null ? -1 : r.price();
+      if (price < 0 || price > 1_000_000) throw ApiException.bad("BAD_MENU", name + "의 가격을 확인해 주세요");
+      String desc = r.description() == null ? "" : r.description().strip();
+      if (desc.length() > 100) throw ApiException.bad("BAD_MENU", "메뉴 설명은 100자까지예요");
+      Menu mi = new Menu();
+      mi.storeId = s.id;
+      mi.name = name;
+      mi.description = desc.isEmpty() ? null : desc;
+      mi.price = price;
+      mi.signature = Boolean.TRUE.equals(r.signature());
+      mi.photoUrl = ownPhoto(s, r.photoUrl());
+      mi.sortOrder = out.size();
+      out.add(mi);
+    }
+    menus.deleteAll(menus.findByStoreIdOrderBySortOrderAsc(s.id));
+    menus.saveAll(out);
+    return me(token);
   }
 
   public record ConsentReq(List<ConsentService.Item> items, String contactPhone) {}
@@ -129,7 +243,8 @@ public class MerchantApi {
     return (10 - sum % 10) % 10 == n.charAt(9) - '0';
   }
 
-  public record SetupReq(Integer tableCount, String benefitText, String lastOrder) {}
+  public record SetupReq(Integer tableCount, String benefitText, String lastOrder, String intro, String category, Integer avgPrice,
+      String exitName, List<String> photoUrls, Double lat, Double lng, String address) {}
 
   /** 처음 설정 (F-M01, M1 화면). */
   @PutMapping("/store")
@@ -148,8 +263,48 @@ public class MerchantApi {
       s.benefitText = b.isEmpty() ? null : b;
     }
     if (req.lastOrder() != null) s.lastOrderMin = parseHhmm(req.lastOrder());
+    if (req.intro() != null) {
+      String v = req.intro().strip();
+      if (v.length() > 100) throw ApiException.bad("INTRO_TOO_LONG", "가게 소개는 100자까지예요");
+      s.intro = v.isEmpty() ? null : v;
+    }
+    if (req.category() != null) {
+      if (!CATEGORIES.contains(req.category())) throw ApiException.bad("BAD_CATEGORY", "업종을 목록에서 골라 주세요");
+      s.category = req.category();
+    }
+    if (req.avgPrice() != null) {
+      if (req.avgPrice() < 0 || req.avgPrice() > 300_000) throw ApiException.bad("BAD_PRICE", "1인 평균 금액을 확인해 주세요");
+      s.avgPrice = req.avgPrice();
+    }
+    if (req.exitName() != null) {
+      String v = req.exitName().strip();
+      if (v.length() > 20) throw ApiException.bad("BAD_EXIT", "출구는 20자까지예요(예: 3번 출구)");
+      s.exitName = v.isEmpty() ? null : v;
+    }
+    if (req.photoUrls() != null) {
+      if (req.photoUrls().size() > 5) throw ApiException.bad("TOO_MANY_PHOTOS", "대표 사진은 5장까지예요");
+      s.photoUrls = String.join(",", req.photoUrls().stream().map(u -> ownPhoto(s, u)).toList());
+    }
+    if (req.lat() != null && req.lng() != null) setLocation(s, req.lat(), req.lng());
+    if (req.address() != null && !req.address().isBlank()) {
+      if (req.address().length() > 200) throw ApiException.bad("BAD_ADDRESS", "주소가 너무 길어요");
+      s.address = req.address().strip();
+    }
     stores.save(s);
     return me(token);
+  }
+
+  /** 지도에서 고른 가게 위치: 서울 안만, 가장 가까운 역(1.5km 안)과 걸어서 몇 분을 함께 정한다 */
+  void setLocation(Store s, double lat, double lng) {
+    if (lat < 37.4 || lat > 37.72 || lng < 126.76 || lng > 127.19) throw ApiException.bad("OUT_OF_AREA", "서울 안의 위치만 고를 수 있어요");
+    Station near = stations.findAll().stream().min(Comparator.comparingDouble(st -> Util.meters(lat, lng, st.lat, st.lng)))
+        .orElseThrow(() -> ApiException.bad("NO_STATION_NEARBY", "가까운 지하철역을 찾지 못했어요"));
+    double m = Util.meters(lat, lng, near.lat, near.lng);
+    if (m > 1500) throw ApiException.bad("NO_STATION_NEARBY", "1.5km 안에 지하철역이 없어서 손님 동선에 넣을 수 없어요");
+    s.lat = lat;
+    s.lng = lng;
+    s.stationId = near.id;
+    s.walkMin = Math.max(1, (int) Math.ceil(m * 1.3 / 67));
   }
 
   static int parseHhmm(String t) {
@@ -159,6 +314,17 @@ public class MerchantApi {
     if (h > 23 || mm > 59) throw ApiException.bad("BAD_TIME", "시각은 23:30처럼 써 주세요");
     if (h < 12) h += 24; // 01:00 -> 25:00 (서비스일 기준)
     return h * 60 + mm;
+  }
+
+  /**
+   * 사장님 화면이 볼 행사: 행사가 여럿이라 손님이 이 가게를 맡거나 줄 선 행사를 따라간다.
+   * 지금 맡아 둔 자리 → 줄 선 손님 → 가장 최근 자리 맡기 순, 아무것도 없으면 첫 행사.
+   */
+  Event storeEvent(Store s) {
+    return holds.findFirstByStoreIdAndStatusOrderByIdDesc(s.id, "held").map(h -> h.eventId)
+        .or(() -> queue.findFirstByStoreIdAndStatusInOrderByIdDesc(s.id, List.of("waiting", "offered")).map(q -> q.eventId))
+        .or(() -> holds.findFirstByStoreIdOrderByIdDesc(s.id).map(h -> h.eventId))
+        .map(events::get).orElseGet(events::current);
   }
 
   StoreDay day(Event e, Store s) {
@@ -175,7 +341,7 @@ public class MerchantApi {
   @Transactional
   public Map<String, Object> today(@RequestHeader("X-Merchant-Token") String token) {
     Store s = auth(token, true);
-    Event e = events.current();
+    Event e = storeEvent(s);
     StoreDay d = day(e, s);
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("eventName", e.name);
@@ -201,7 +367,7 @@ public class MerchantApi {
   @Transactional
   public Map<String, Object> reply(@RequestHeader("X-Merchant-Token") String token, @RequestBody ReplyReq req) {
     Store s = auth(token, true);
-    Event e = events.current();
+    Event e = storeEvent(s);
     StoreDay d = days.lock(e.id, s.id).orElseGet(() -> day(e, s));
     d.reply = Boolean.TRUE.equals(req.accept()) ? "accept" : "decline";
     d.repliedAt = EventService.now(e);
@@ -226,11 +392,12 @@ public class MerchantApi {
   @Transactional
   public Map<String, Object> live(@RequestHeader("X-Merchant-Token") String token) {
     Store s = auth(token, true);
-    Event e = events.current();
+    Event e = storeEvent(s);
     StoreDay d = day(e, s);
     LocalDateTime now = EventService.now(e);
     List<Map<String, Object>> guests = new ArrayList<>();
-    int walk = SeatService.walkFromVenue(e, s);
+    // 오는 데 걸리는 시간: 맡아 두는 시간(걷는 시간 + 5분, 최대 30분) 안에 온다고 본다. 먼 가게는 걸어서가 아니라 지하철로 온다
+    int walk = SeatService.holdMinutes(e, s) - 5;
     for (Hold h : holds.findTop10ByEventIdAndStoreIdAndStatusInOrderByIdDesc(e.id, s.id, List.of("held", "visited"))) {
       boolean coming = "held".equals(h.status);
       if (coming && !h.expiresAt.isAfter(now)) continue; // 막 시간이 지난 자리(곧 풀림)
@@ -263,6 +430,7 @@ public class MerchantApi {
     boolean paused = d.pausedUntil != null && d.pausedUntil.isAfter(now);
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("storeName", s.name);
+    m.put("eventName", e.name);
     m.put("reply", d.reply);
     m.put("freeTables", d.freeTables);
     m.put("tableCount", s.tableCount);
@@ -287,7 +455,7 @@ public class MerchantApi {
   @Transactional
   public Map<String, Object> liveUpdate(@RequestHeader("X-Merchant-Token") String token, @RequestBody LiveReq req) {
     Store s = auth(token, true);
-    Event e = events.current();
+    Event e = storeEvent(s);
     StoreDay d = days.lock(e.id, s.id).orElseGet(() -> day(e, s));
     LocalDateTime now = EventService.now(e);
     if (req.full() != null) {

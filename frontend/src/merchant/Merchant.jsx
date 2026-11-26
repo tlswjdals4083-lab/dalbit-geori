@@ -5,6 +5,7 @@ import QRCode from 'qrcode'
 import { Phone } from '../event.jsx'
 import { IconBack } from '../icons.jsx'
 import AddressSearch from './AddressSearch.jsx'
+import StoreInfo, { infoFrom, saveInfo } from './StoreInfo.jsx'
 
 // 상인 화면 (M0~M3). 가게 전용 링크(/m/토큰) 하나로 들어온다. 하루 많아야 두 번 누르게.
 export default function Merchant() {
@@ -249,11 +250,13 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
   const leave = useLeave()
   const [tables, setTables] = useState(me.tableCount || 4)
   const [lastOrder, setLastOrder] = useState(me.lastOrder?.replace(/^2([4-9]):/, (_, d) => `0${d - 4}:`) ?? '23:30')
+  const [info, setInfo] = useState(() => infoFrom(me))
   const [error, setError] = useState(null)
 
   async function save() {
     try {
       await api.put('/store', { tableCount: tables, lastOrder })
+      await saveInfo(api, info)
       onDone()
     } catch (e) {
       setError(e.message)
@@ -278,6 +281,7 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
           <input id="lo" type="time" className="field strong" style={{ width: 140, textAlign: 'center' }} value={lastOrder} onChange={(e) => setLastOrder(e.target.value)} />
         </div>
         <p className="small sub">손님께 드릴 혜택은 행사 날 "오늘 손님 받으세요?" 화면에서 골라요.</p>
+        <StoreInfo api={api} me={me} info={info} onChange={setInfo} />
         {error && <p className="error" role="alert">{error}</p>}
       </main>
       <footer className="foot">
@@ -298,7 +302,7 @@ function Today({ api, onSetup, version = 0 }) {
   const [editing, setEditing] = useState(false)
 
   if (!today) return <Phone><main className="pad sub">불러오는 중이에요</main></Phone>
-  if (today.reply === 'accept' && !editing) return <Live api={api} onChangeReply={() => setEditing(true)} />
+  if (today.reply === 'accept' && !editing) return <Live api={api} onChangeReply={() => setEditing(true)} onSetup={onSetup} />
 
   const total = Math.max(1, today.tableCount)
   const tables = Math.min(total, Math.max(1, free ?? (today.freeTables || Math.ceil(total / 2))))
@@ -353,7 +357,7 @@ function Today({ api, onSetup, version = 0 }) {
   )
 }
 
-function Live({ api, onChangeReply }) {
+function Live({ api, onChangeReply, onSetup }) {
   const [live, , setLive] = usePoll(() => api.get('/live'), 5000, [api])
   const update = async (body) => setLive(await api.post('/live', body))
   if (!live) return <Phone><main className="pad sub">불러오는 중이에요</main></Phone>
@@ -362,6 +366,7 @@ function Live({ api, onChangeReply }) {
     <Phone>
       <header className="pad stack divider" style={{ '--gap': '6px', paddingTop: 24 }}>
         <span className="sub" style={{ fontSize: 14 }}>{live.storeName}, {live.paused ? `${live.pausedUntil}까지 안내 멈춤` : '지금 손님 안내 중'}</span>
+        {live.eventName && <span className="small sub">{live.eventName} 손님</span>}
         <div className="row">
           {live.paused ? (
             <span className="stack" style={{ '--gap': '2px' }}>
@@ -408,6 +413,7 @@ function Live({ api, onChangeReply }) {
         <StoreQr code={live.qrCode} name={live.storeName} />
         <div className="row" style={{ marginTop: 12 }}>
           <button className="linkbtn" onClick={onChangeReply}>오늘 받기 설정 바꾸기</button>
+          <button className="linkbtn" onClick={onSetup}>가게 정보 고치기(사진·메뉴·위치)</button>
           <SwitchRole />
         </div>
       </main>

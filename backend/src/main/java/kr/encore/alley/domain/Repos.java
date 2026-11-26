@@ -22,6 +22,10 @@ public final class Repos {
 
   public interface SettingRepo extends JpaRepository<Setting, String> {}
 
+  public interface PhotoRepo extends JpaRepository<Photo, Long> {
+    long countByStoreId(Long storeId);
+  }
+
   public interface PushSubRepo extends JpaRepository<PushSub, Long> {
     Optional<PushSub> findFirstByEventIdAndDeviceId(Long eventId, String deviceId);
 
@@ -56,6 +60,10 @@ public final class Repos {
   }
 
   public interface HoldRepo extends JpaRepository<Hold, Long> {
+    Optional<Hold> findFirstByStoreIdAndStatusOrderByIdDesc(Long storeId, String status);
+
+    Optional<Hold> findFirstByStoreIdOrderByIdDesc(Long storeId);
+
     long countByEventIdAndStoreIdAndStatusAndExpiresAtAfter(
         Long eventId, Long storeId, String status, LocalDateTime now);
 
@@ -86,6 +94,8 @@ public final class Repos {
   }
 
   public interface QueueRepo extends JpaRepository<QueueEntry, Long> {
+    Optional<QueueEntry> findFirstByStoreIdAndStatusInOrderByIdDesc(Long storeId, Collection<String> statuses);
+
     long countByEventIdAndStoreIdAndStatusAndOfferExpiresAtAfter(
         Long eventId, Long storeId, String status, LocalDateTime now);
 
