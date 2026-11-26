@@ -468,9 +468,6 @@ public class CitizenApi {
     return out;
   }
 
-  /** 집 가는 길 역 근처로 보는 거리(m) */
-  static final double STOP_NEAR_M = 600;
-
   /** 타는 역에서 내리는 역까지 갈아타는 역들과 내리는 역 이름(가는 순서). 경로를 못 찾으면 내리는 역만. */
   List<String> routeStops(String boardName, double[] board, Station dest, Station origin) {
     List<String> out = new ArrayList<>();
@@ -487,7 +484,7 @@ public class CitizenApi {
     String own = stationNames.get(s.stationId);
     for (int i = stops.size() - 1; i >= 0; i--) { // 같은 가게가 두 역에 걸치면 집에 가까운 쪽
       String n = stops.get(i);
-      if (n.equals(own) || all.stream().anyMatch(st -> st.name.equals(n) && Util.meters(st.lat, st.lng, s.lat, s.lng) <= STOP_NEAR_M)) return i;
+      if (n.equals(own) || all.stream().anyMatch(st -> st.name.equals(n) && Util.meters(st.lat, st.lng, s.lat, s.lng) <= AreaService.NEAR_M)) return i;
     }
     return -1;
   }
