@@ -61,6 +61,17 @@ public class SeatService {
     return (int) Math.max(0, d.freeTables - activeHolds(e, d.storeId, now) - offers);
   }
 
+  /**
+   * 손님이 지금 실제로 맡을 수 있는 자리. 행사가 끝난 뒤에는 남은 테이블 그대로, 행사 중에는 미리 맡기 한도 안에서만
+   * (한도가 차면 0 → 목록에 "대기"로 보이고 줄을 설 수 있다. 아니면 맡지도 줄 서지도 못하는 가게가 생긴다).
+   */
+  public int bookable(Event e, StoreDay d, LocalDateTime now) {
+    int a = available(e, d, now);
+    if (e.endedAt != null) return a;
+    long offers = queue.countByEventIdAndStoreIdAndStatusAndOfferExpiresAtAfter(e.id, d.storeId, "offered", now);
+    return (int) Math.max(0, Math.min(a, preHoldMax(d) - activePreHolds(e, d.storeId, now) - offers));
+  }
+
   /** 손님을 받는 중인가: 참여 중, 오늘 받는다고 응답, 꽉 참으로 멈추지 않음. */
   public static boolean open(Store s, StoreDay d, LocalDateTime now) {
     return s.active && "verified".equals(s.verifyStatus) && d != null && "accept".equals(d.reply)
@@ -188,7 +199,7 @@ public class SeatService {
     if (!open(s, d, now) || !d.queueOpen) throw ApiException.conflict("QUEUE_CLOSED", "지금은 대기를 받지 않아요");
     if (partySize < 1 || partySize > 8) throw ApiException.bad("BAD_PARTY_SIZE", "인원은 1~8명이에요");
     requireNoActiveHold(e, device, now);
-    if (available(e, d, now) > 0) throw ApiException.conflict("TABLE_AVAILABLE", "빈 자리가 있어요. 바로 자리를 맡으세요");
+    if (bookable(e, d, now) > 0) throw ApiException.conflict("TABLE_AVAILABLE", "빈 자리가 있어요. 바로 자리를 맡으세요");
     QueueEntry q = new QueueEntry();
     q.eventId = e.id;
     q.storeId = storeId;
@@ -257,7 +268,7 @@ public class SeatService {
       if (d == null || s == null || !open(s, d, now)) continue;
       List<QueueEntry> line = queue.findByEventIdAndStoreIdAndStatusOrderByIdAsc(e.id, first.storeId, "waiting");
       if (line.isEmpty() || line.get(0).id.longValue() != first.id) continue; // 줄 맨 앞만
-      if (available(e, d, now) > 0) {
+      if (bookable(e, d, now) > 0) {
         first.status = "offered";
         first.offerExpiresAt = now.plusMinutes(OFFER_MIN);
         queue.flush();

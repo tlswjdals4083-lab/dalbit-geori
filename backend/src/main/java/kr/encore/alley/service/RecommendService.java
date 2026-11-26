@@ -80,7 +80,7 @@ public class RecommendService {
       if (!atOrigin && !atHome) continue;
       StoreDay d = days.findByEventIdAndStoreId(e.id, s.id).orElse(null);
       if (!SeatService.open(s, d, nowT)) continue;
-      int avail = seats.available(e, d, nowT);
+      int avail = seats.bookable(e, d, nowT);
       if (avail <= 0) {
         if (d.queueOpen && atOrigin) {
           int w = seats.waitingCount(e, s.id);

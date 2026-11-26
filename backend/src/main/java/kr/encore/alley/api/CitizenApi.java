@@ -416,7 +416,7 @@ public class CitizenApi {
       if (!"all".equals(group) && !group.equals(g)) continue;
       StoreDay d = days.findByEventIdAndStoreId(e.id, s.id).orElse(null);
       boolean open = SeatService.open(s, d, now);
-      int avail = open ? seats.available(e, d, now) : 0;
+      int avail = open ? seats.bookable(e, d, now) : 0;
       int waiting = seats.waitingCount(e, s.id);
       String status = !open ? "closed" : avail > 0 ? "open" : d.queueOpen ? "queue" : "closed";
       boolean crowded = "open".equals(status) && e.endedAt != null
@@ -523,7 +523,7 @@ public class CitizenApi {
     m.put("lng", s.lng);
     m.put("where", Util.exitLabel(stations.findById(s.stationId).map(x -> x.name).orElse(origin.name), s.exitName) + "에서 걸어서 " + s.walkMin + "분");
     m.put("open", SeatService.open(s, d, now));
-    m.put("availableTables", seats.available(e, d, now));
+    m.put("availableTables", seats.bookable(e, d, now));
     m.put("holdingTeams", seats.activeHolds(e, s.id, now));
     m.put("waitingTeams", seats.waitingCount(e, s.id));
     m.put("queueOpen", d.queueOpen);
