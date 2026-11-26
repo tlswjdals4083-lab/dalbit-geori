@@ -1,1 +1,8 @@
+// Render 빌드 서버에서 Maven Central이 429(요청 과다)로 막힐 때가 있어, 구글이 운영하는 Maven Central 미러를 먼저 쓴다
+pluginManagement {
+	repositories {
+		maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+		gradlePluginPortal()
+	}
+}
 rootProject.name = 'backend'
