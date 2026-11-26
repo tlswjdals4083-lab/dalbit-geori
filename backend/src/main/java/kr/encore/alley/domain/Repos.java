@@ -88,6 +88,8 @@ public final class Repos {
 
     Optional<Hold> findFirstByEventIdAndDeviceIdOrderByIdDesc(Long eventId, String deviceId);
 
+    List<Hold> findByEventIdAndStatusAndLastTrainNotifiedFalse(Long eventId, String status);
+
     void deleteByEventId(Long eventId);
 
     void deleteByDeviceId(String deviceId);

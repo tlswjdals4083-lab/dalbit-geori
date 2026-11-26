@@ -26,7 +26,10 @@ import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import kr.encore.alley.domain.Event;
+import kr.encore.alley.domain.Hold;
 import kr.encore.alley.domain.PushSub;
+import kr.encore.alley.domain.Station;
+import kr.encore.alley.domain.Store;
 import kr.encore.alley.domain.Repos.*;
 import kr.encore.alley.domain.Setting;
 import org.slf4j.Logger;
@@ -51,12 +54,18 @@ public class PushService {
   private final SettingRepo settings;
   private final PushSubRepo subs;
   private final HoldRepo holds;
+  private final TripRepo trips;
+  private final StoreRepo stores;
+  private final StationRepo stations;
   private final JsonMapper json = JsonMapper.builder().build();
   private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
   private final ExecutorService sender = Executors.newFixedThreadPool(4);
   private volatile KeyPair vapid;
 
-  public PushService(SettingRepo settings, PushSubRepo subs, HoldRepo holds) {
+  public PushService(SettingRepo settings, PushSubRepo subs, HoldRepo holds, TripRepo trips, StoreRepo stores, StationRepo stations) {
+    this.trips = trips;
+    this.stores = stores;
+    this.stations = stations;
     this.settings = settings;
     this.subs = subs;
     this.holds = holds;
@@ -104,6 +113,7 @@ public class PushService {
 
   /** EventService.tick 안에서 부른다: 행사가 끝나면 차례대로 종료 알림. 미리 맡은 사람은 출발 확인 때문에 바로. */
   void tick(Event e, LocalDateTime now) {
+    lastTrain(e, now);
     if (e.endedAt == null) return;
     for (PushSub s : subs.findByEventIdAndEndNotifiedFalse(e.id)) {
       boolean pre = holds.existsByEventIdAndDeviceIdAndPreHoldTrueAndStatusAndDepartedAtIsNull(e.id, s.deviceId, "held");
@@ -113,6 +123,28 @@ public class PushService {
       else send(s, "행사가 끝났어요", "집 가는 길에 지금 앉을 수 있는 가게를 확인해 보세요", "/home");
     }
   }
+
+  /** 막차 전 다시 알림(F-C11): 가게에 온 손님에게, 막차를 타려면 나서야 할 시각 5분 전에. 집 근처 가게는 막차 걱정이 없어 보내지 않는다. */
+  void lastTrain(Event e, LocalDateTime now) {
+    int nowMin = EventService.minutes(e, now);
+    for (Hold h : holds.findByEventIdAndStatusAndLastTrainNotifiedFalse(e.id, "visited")) {
+      Store s = stores.findById(h.storeId).orElse(null);
+      Station dest = trips.findFirstByEventIdAndDeviceIdOrderByIdDesc(e.id, h.deviceId)
+          .flatMap(t -> stations.findById(t.destStationId)).orElse(null);
+      if (s == null || dest == null || dest.lastTrainMin == 0 || java.util.Objects.equals(s.stationId, dest.id)) {
+        h.lastTrainNotified = true; // 막차 계산을 할 수 없거나 필요 없는 손님
+        continue;
+      }
+      int leave = RecommendService.stayUntilMin(s, dest);
+      if (nowMin < leave - LAST_TRAIN_LEAD_MIN) continue;
+      h.lastTrainNotified = true;
+      notifyDevice(e.id, h.deviceId, "곧 나서야 막차를 타요",
+          kr.encore.alley.common.Util.hhmm(leave) + "에는 " + s.name + "에서 나서야 " + dest.name + "역 막차(" + kr.encore.alley.common.Util.hhmm(dest.lastTrainMin) + ")를 탈 수 있어요", "/hold");
+    }
+  }
+
+  /** 막차 재알림을 나서야 할 시각 몇 분 전에 보낼지 */
+  static final int LAST_TRAIN_LEAD_MIN = 5;
 
   /** 대기 줄에서 내 차례가 됐을 때(F-C14). */
   public void notifyDevice(Long eventId, String deviceId, String title, String body, String url) {

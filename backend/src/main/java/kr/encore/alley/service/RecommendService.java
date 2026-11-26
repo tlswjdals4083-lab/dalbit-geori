@@ -57,6 +57,10 @@ public class RecommendService {
 
   /** 가게에 머물 수 있는 마지막 시각(분). 막차 걱정이 없으면 라스트오더. */
   public int stayUntil(Event e, Store s, Station dest) {
+    return stayUntilMin(s, dest);
+  }
+
+  public static int stayUntilMin(Store s, Station dest) {
     if (Objects.equals(s.stationId, dest.id)) return s.lastOrderMin;
     return Math.min(dest.lastTrainMin - s.walkMin, s.lastOrderMin + 30);
   }

@@ -21,4 +21,6 @@ public class Hold {
   public boolean preHold;
   public LocalDateTime confirmBy;
   public LocalDateTime departedAt;
+  /** 막차 재알림(F-C11)을 보냈는지 */
+  public boolean lastTrainNotified;
 }

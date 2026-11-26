@@ -44,4 +44,14 @@ class RulesTest {
     assertEquals(2, CitizenApi.listRank(Map.of("status", "queue")));
     assertEquals(3, CitizenApi.listRank(Map.of("status", "closed")));
   }
+
+  @Test
+  void renderDatabaseUrlBecomesJdbc() {
+    var m = BackendApplication.jdbcFromDatabaseUrl("postgresql://alley:p%40ss:w0rd@dpg-abc-a/encore_db");
+    assertEquals("jdbc:postgresql://dpg-abc-a:5432/encore_db", m.get("spring.datasource.url"));
+    assertEquals("alley", m.get("spring.datasource.username"));
+    assertEquals("p@ss:w0rd", m.get("spring.datasource.password"));
+    assertEquals("jdbc:postgresql://h:6543/d", BackendApplication.jdbcFromDatabaseUrl("postgres://u:p@h:6543/d").get("spring.datasource.url"));
+    assertTrue(BackendApplication.jdbcFromDatabaseUrl(null).isEmpty());
+  }
 }
