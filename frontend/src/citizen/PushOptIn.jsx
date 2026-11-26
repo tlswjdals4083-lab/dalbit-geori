@@ -33,6 +33,11 @@ export default function PushOptIn({ eventId, text = '행사가 끝나면 알림 
   const [state, setState] = useState(() => (!supported() ? 'none' : Notification.permission === 'granted' ? 'checking' : Notification.permission))
   const [busy, setBusy] = useState(false)
 
+  // 참가 행사를 바꾸면 그 행사로 다시 구독한다(구독은 행사마다 따로라, 안 그러면 새 행사의 종료 알림이 안 온다)
+  useEffect(() => {
+    if (supported() && Notification.permission === 'granted') setState('checking')
+  }, [eventId])
+
   useEffect(() => {
     if (!eventId || state !== 'checking') return
     subscribe(eventId).then(() => setState('on'), () => setState('default'))

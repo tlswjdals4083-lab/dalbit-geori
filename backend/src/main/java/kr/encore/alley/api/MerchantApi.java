@@ -118,7 +118,10 @@ public class MerchantApi {
 
   public record PhotoReq(String dataUrl) {}
 
-  /** 사진 올리기: 화면이 줄여 보낸 JPEG·PNG·WebP(data URL), 800KB까지, 가게당 40장까지 */
+  /**
+   * 사진 올리기: 화면이 줄여 보낸 JPEG·PNG·WebP(data URL), 500KB까지, 가게당 40장·서버 전체 300장까지.
+   * shortcut: 사진을 DB에 바로 담는다(시연용 사장님 링크가 공개라 상한으로 디스크를 지킨다). 운영 때는 사진 저장소로 옮긴다.
+   */
   @PostMapping("/photos")
   @Transactional
   public Map<String, Object> uploadPhoto(@RequestHeader("X-Merchant-Token") String token, @RequestBody PhotoReq req) {
@@ -127,13 +130,14 @@ public class MerchantApi {
     java.util.regex.Matcher mt = DATA_URL.matcher(d);
     if (!mt.matches()) throw ApiException.bad("BAD_PHOTO", "JPG, PNG, WebP 사진만 올릴 수 있어요");
     if (photos.countByStoreId(s.id) >= 40) throw ApiException.bad("TOO_MANY_PHOTOS", "사진은 가게당 40장까지 올릴 수 있어요");
+    if (photos.count() >= 300) throw ApiException.bad("PHOTO_STORAGE_FULL", "지금은 사진을 더 올릴 수 없어요. 상인회에 문의해 주세요");
     byte[] bytes;
     try {
       bytes = Base64.getDecoder().decode(mt.group(2));
     } catch (IllegalArgumentException ex) {
       throw ApiException.bad("BAD_PHOTO", "사진 파일을 읽지 못했어요");
     }
-    if (bytes.length > 800_000) throw ApiException.bad("PHOTO_TOO_BIG", "사진이 너무 커요(800KB까지)");
+    if (bytes.length > 500_000) throw ApiException.bad("PHOTO_TOO_BIG", "사진이 너무 커요(500KB까지)");
     if (!looksLikeImage(bytes, mt.group(1))) throw ApiException.bad("BAD_PHOTO", "사진 파일이 아니에요");
     Photo p = new Photo();
     p.storeId = s.id;

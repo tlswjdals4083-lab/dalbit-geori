@@ -6,7 +6,7 @@ import AddressSearch from './AddressSearch.jsx'
 
 export const CATEGORIES = ['한식', '고깃집', '닭갈비', '술집', '호프', '포차', '횟집', '분식']
 
-/** 사진을 긴 쪽 1024px JPEG로 줄여 data URL로(서버는 800KB까지 받는다) */
+/** 사진을 긴 쪽 1024px JPEG로 줄여 data URL로(서버는 500KB까지 받는다, base64라 글자 수는 약 4/3배) */
 async function shrink(file) {
   const url = URL.createObjectURL(file)
   try {
@@ -22,7 +22,7 @@ async function shrink(file) {
     c.height = Math.round(img.height * k)
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
     let q = 0.82, out = c.toDataURL('image/jpeg', q)
-    while (out.length > 1_000_000 && q > 0.4) out = c.toDataURL('image/jpeg', (q -= 0.15))
+    while (out.length > 640_000 && q > 0.3) out = c.toDataURL('image/jpeg', (q -= 0.15))
     return out
   } finally {
     URL.revokeObjectURL(url)
