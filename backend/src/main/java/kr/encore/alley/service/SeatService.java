@@ -141,14 +141,13 @@ public class SeatService {
     return h;
   }
 
-  /** 미리 맡은 손님의 "출발할게요": 이때부터 10분 안에 도착해야 한다. */
+  /** 미리 맡은 손님의 "출발할게요": 이때부터 걷는 시간 + 5분 안에 도착. 행사 중에 먼저 나와도 누를 수 있다. */
   @Transactional
   public Hold depart(Event e, String device, Long holdId) {
     LocalDateTime now = EventService.now(e);
     Hold h = holds.findById(holdId).filter(x -> x.deviceId.equals(device))
         .orElseThrow(() -> ApiException.notFound("HOLD_NOT_FOUND", "맡아 둔 자리를 찾을 수 없어요"));
     if (!h.preHold || h.departedAt != null) return h;
-    if (e.endedAt == null) throw ApiException.conflict("EVENT_NOT_ENDED", "행사가 끝나면 눌러 주세요");
     if (!"held".equals(h.status) || !h.expiresAt.isAfter(now)) throw new ApiException(org.springframework.http.HttpStatus.GONE, "HOLD_EXPIRED", "출발 확인 시간이 지나 자리가 풀렸어요");
     h.departedAt = now;
     h.expiresAt = now.plusMinutes(holdMinutes(e, store(h.storeId)));
@@ -235,7 +234,7 @@ public class SeatService {
   /** EventService.tick 안에서(트랜잭션 안) 부른다. */
   void tick(Event e, LocalDateTime now) {
     if (e.endedAt != null) {
-      for (Hold h : holds.findByEventIdAndStatusAndPreHoldTrueAndConfirmByIsNull(e.id, "held")) {
+      for (Hold h : holds.findByEventIdAndStatusAndPreHoldTrueAndConfirmByIsNullAndDepartedAtIsNull(e.id, "held")) { // 이미 출발한 자리는 그대로
         h.confirmBy = e.endedAt.plusMinutes(CONFIRM_MIN);
         if (h.confirmBy.isBefore(now)) h.confirmBy = now.plusMinutes(1); // 늦게 감지된 경우 최소 1분
         h.expiresAt = h.confirmBy;

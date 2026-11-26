@@ -104,6 +104,8 @@ public class EventsApi {
       m.put("hop", hop);
       m.put("stop", stop);
       m.put("where", Util.exitLabel(stop, s.exitName));
+      m.put("lat", s.lat);
+      m.put("lng", s.lng);
       m.put("walkMin", s.walkMin);
       m.put("avgPrice", s.avgPrice);
       m.put("benefit", s.benefitHidden ? null : s.benefitText);

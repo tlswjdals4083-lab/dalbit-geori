@@ -106,7 +106,7 @@ public class PushService {
   void tick(Event e, LocalDateTime now) {
     if (e.endedAt == null) return;
     for (PushSub s : subs.findByEventIdAndEndNotifiedFalse(e.id)) {
-      boolean pre = holds.existsByEventIdAndDeviceIdAndPreHoldTrueAndStatus(e.id, s.deviceId, "held");
+      boolean pre = holds.existsByEventIdAndDeviceIdAndPreHoldTrueAndStatusAndDepartedAtIsNull(e.id, s.deviceId, "held");
       if (!pre && now.isBefore(e.endedAt.plusMinutes((long) WAVE_MIN * s.wave))) continue;
       s.endNotified = true;
       if (pre) send(s, "행사가 끝났어요", "5분 안에 \"가게로 출발할게요\"를 눌러야 맡은 자리가 유지돼요", "/hold");

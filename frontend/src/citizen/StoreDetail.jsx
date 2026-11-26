@@ -102,7 +102,7 @@ export default function StoreDetail() {
             </div>
             <p className="meta"><IconPeople size={16} />{s.holdingTeams > 0 ? `${s.holdingTeams}팀이 자리를 맡아 뒀어요` : '맡아 둔 팀 없음'}</p>
             {pre && s.open && !full && (
-              <p className="note small">미리 맡기 {s.preHoldLeft}자리 남음. 행사 끝나고 {s.confirmMinutes}분 안에 출발을 눌러 주세요.</p>
+              <p className="note small">미리 맡기 {s.preHoldLeft}자리 남음. 가게로 갈 때 출발을 눌러 주세요. 행사 중에 먼저 나와도 되고, 안 누르면 행사 끝나고 {s.confirmMinutes}분 뒤 풀려요.</p>
             )}
           </section>
         )}

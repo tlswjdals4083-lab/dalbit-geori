@@ -61,6 +61,23 @@ public class RouteStoreSeeder {
     {"삼전", "삼전닭갈비", "닭갈비", "철판 닭갈비", 7, 3, null, "2번 출구", 4, -110, 100},
   };
 
+  /** 시연 가게 메뉴(업종별): {이름, 설명, 가격}. 첫 줄이 대표 메뉴 */
+  static final Map<String, Object[][]> MENUS = Map.ofEntries(
+      Map.entry("한식", new Object[][] {{"국밥", "진하게 우린 국물", 10000}, {"수육 (소)", "새우젓과 함께", 22000}, {"파전", "", 15000}}),
+      Map.entry("포차", new Object[][] {{"어묵탕", "칼칼한 국물에 모둠 어묵", 17000}, {"계란말이", "", 12000}, {"골뱅이무침", "소면 함께", 19000}}),
+      Map.entry("호프", new Object[][] {{"후라이드 치킨", "", 19000}, {"생맥주 500cc", "", 5000}, {"감자튀김", "", 8000}}),
+      Map.entry("고깃집", new Object[][] {{"삼겹살 (1인)", "숯불에 굽는 국내산", 16000}, {"된장찌개", "", 7000}, {"냉면", "", 9000}}),
+      Map.entry("닭갈비", new Object[][] {{"철판 닭갈비 (1인)", "", 14000}, {"볶음밥", "", 3000}, {"막국수", "", 8000}}),
+      Map.entry("분식", new Object[][] {{"떡볶이", "", 5000}, {"김밥", "", 4000}, {"순대", "", 5000}}),
+      Map.entry("술집", new Object[][] {{"모둠 꼬치", "", 18000}, {"하이볼", "", 8000}, {"나가사키 짬뽕탕", "", 19000}}),
+      Map.entry("횟집", new Object[][] {{"모둠회 (중)", "제철 생선", 50000}, {"매운탕", "", 12000}}));
+
+  /** 시연용 예시 리뷰(화면에 "시연용 예시"로 표시) */
+  static final Object[][] REVIEWS = {
+    {5, "행사 끝나고 한 정거장 와서 바로 앉았어요"}, {4, "행사장 앞보다 훨씬 한산했어요"}, {4, "자리 맡아 두고 가니 기다리지 않았어요"},
+    {5, "막차 시간 맞춰 나오기 좋았어요"}, {4, "사장님이 친절해요"},
+  };
+
   /** 시연 행사: {이름, 장소, 위도, 경도, 행사장 역, 도시데이터 장소명, 예정 종료(시), (분)} */
   static final Object[][] EVENTS = {
     {"DDP 나이트 페스타 (시연)", "동대문디자인플라자(DDP)", 37.5665, 127.0092, "동대문역사문화공원", "DDP(동대문디자인플라자)", 22, 0},
@@ -71,12 +88,14 @@ public class RouteStoreSeeder {
   private final StationRepo stations;
   private final StoreRepo stores;
   private final StoreDayRepo days;
-  private final AreaService area;
+  private final MenuRepo menus;
+  private final ReviewRepo reviews;
   private final boolean seedDemo;
 
-  public RouteStoreSeeder(EventRepo events, StationRepo stations, StoreRepo stores, StoreDayRepo days, AreaService area,
-      @Value("${app.seed-demo:true}") boolean seedDemo) {
-    this.area = area;
+  public RouteStoreSeeder(EventRepo events, StationRepo stations, StoreRepo stores, StoreDayRepo days,
+      MenuRepo menus, ReviewRepo reviews, @Value("${app.seed-demo:true}") boolean seedDemo) {
+    this.menus = menus;
+    this.reviews = reviews;
     this.events = events;
     this.stations = stations;
     this.stores = stores;
@@ -148,13 +167,11 @@ public class RouteStoreSeeder {
       events.save(n);
       log.info("시연 행사 {}를 만들었어요", n.name);
     }
-    // 행사마다 행사장 2정거장 안 가게가 그 행사에 참여(받을게요)하게 한다
-    Map<Long, String> names = new HashMap<>();
-    all.forEach(s -> names.put(s.id, s.name));
+    // 시연 가게는 모든 시연 행사에 참여(받을게요): 행사장 주변뿐 아니라 집 가는 길 가게도 상세·자리 맡기가 되게
     for (Event ev : events.findAll()) {
-      List<SubwayRouteService.Near> near = area.near(area.venueStation(ev), ev.venueLat, ev.venueLng);
+      if (!"simulation".equals(ev.mode)) continue;
       for (Store s : stores.findAll()) {
-        if (!"verified".equals(s.verifyStatus) || AreaService.hopOf(s, near, names) < 0) continue;
+        if (!"verified".equals(s.verifyStatus) || s.name.startsWith("시험가게")) continue;
         if (days.findByEventIdAndStoreId(ev.id, s.id).isPresent()) continue;
         StoreDay d = new StoreDay();
         d.eventId = ev.id;
@@ -165,6 +182,38 @@ public class RouteStoreSeeder {
         d.repliedFreeTables = d.freeTables;
         days.save(d);
       }
+    }
+    // 메뉴·리뷰가 하나도 없는 시연 가게에 업종별 메뉴와 예시 리뷰를 넣는다(사장님 시험가게는 빈 채로 둔다)
+    int i = 0;
+    for (Store s : stores.findAll()) {
+      if (s.name.startsWith("시험가게") || !"verified".equals(s.verifyStatus)) continue;
+      if (menus.findByStoreIdOrderBySortOrderAsc(s.id).isEmpty()) {
+        int order = 0;
+        for (Object[] m : MENUS.getOrDefault(s.category, MENUS.get("한식"))) {
+          Menu mi = new Menu();
+          mi.storeId = s.id;
+          mi.name = (String) m[0];
+          mi.description = (String) m[1];
+          mi.price = (int) m[2];
+          mi.signature = order == 0;
+          mi.sortOrder = order++;
+          menus.save(mi);
+        }
+      }
+      if (reviews.countByStoreId(s.id) == 0) {
+        for (int k = 0; k < 2; k++) {
+          Object[] rv = REVIEWS[(i + k) % REVIEWS.length];
+          Review r = new Review();
+          r.storeId = s.id;
+          r.eventId = e.id;
+          r.rating = (int) rv[0];
+          r.text = (String) rv[1];
+          r.createdAt = java.time.Instant.now().minusSeconds(86400L * (3 + i % 20));
+          r.demo = true;
+          reviews.save(r);
+        }
+      }
+      i++;
     }
   }
 }

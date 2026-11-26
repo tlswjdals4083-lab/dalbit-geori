@@ -13,8 +13,8 @@ function FollowPick({ picked }) {
   useEffect(() => {
     const t = setTimeout(() => {
       map.invalidateSize()
-      if (picked) map.flyTo([picked.lat, picked.lng], 13, { duration: 0.5 })
-    }, 220)
+      if (picked) map.flyTo([picked.lat, picked.lng], 15, { duration: 0.5 }) // 역 주변 가게 점이 보이게
+    }, 320) // 지도 높이가 줄어드는 0.2초가 끝난 뒤에 가운데를 맞춘다
     return () => clearTimeout(t)
   }, [picked?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
@@ -46,6 +46,7 @@ export default function PickDest() {
   useEffect(() => { if (routes && !routes.options.some((o) => o.kind === kind)) setKind(routes.options[0].kind) }, [routes]) // eslint-disable-line react-hooks/exhaustive-deps
   const [query, setQuery] = useState('')
   const [error, setError] = useState(null)
+  const [nearStores, setNearStores] = useState([])
 
   useEffect(() => {
     if (ev) citizen.get(`/events/${ev.eventId}/stations`).then(setStations)
@@ -53,7 +54,11 @@ export default function PickDest() {
 
   useEffect(() => {
     setRoutes(null)
+    setNearStores([])
     if (picked && ev) citizen.post(`/events/${ev.eventId}/routes`, { destinationStationId: picked.id }).then(setRoutes, () => setRoutes(null))
+    // 고른 역 주변(600m)의 앵콜골목 가게를 지도에 점으로
+    if (picked) citizen.get(`/places/stores?lat=${picked.lat}&lng=${picked.lng}`)
+      .then((l) => setNearStores(l.filter((s) => s.hop === 0)), () => setNearStores([]))
   }, [picked?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function onMapPick(latlng) {
@@ -121,6 +126,12 @@ export default function PickDest() {
                 <Tooltip>{s.name}</Tooltip>
               </CircleMarker>
             ))}
+            {nearStores.map((s) => (
+              <CircleMarker key={'s' + s.storeId} center={[s.lat, s.lng]} radius={6}
+                pathOptions={{ color: '#fff', weight: 2, fillColor: '#C2410C', fillOpacity: 1 }}>
+                <Tooltip>{s.name}, {s.category}</Tooltip>
+              </CircleMarker>
+            ))}
             {pin && <CircleMarker center={pin} radius={5} pathOptions={{ color: '#1A1C23', fillColor: '#1A1C23', fillOpacity: 1 }} />}
             <CircleMarker center={[ev.venueLat, ev.venueLng]} radius={8} pathOptions={{ color: '#C2410C', fillColor: '#FDBA74', fillOpacity: 1 }}>
               <Tooltip permanent direction="top">{ev.venue}</Tooltip>
@@ -139,6 +150,11 @@ export default function PickDest() {
                 <b className="tarp" style={{ fontSize: 20 }}>{clock(picked.lastTrain)}</b>
               </span>
             </div>
+            <p className="small" style={{ margin: 0 }}>
+              {nearStores.length > 0
+                ? <><span className="dot" style={{ background: '#C2410C' }} />{picked.name}역 근처 앵콜골목 가게 {nearStores.length}곳: {nearStores.map((s) => s.name).join(', ')}</>
+                : <span className="sub">{picked.name}역 근처에는 아직 앵콜골목 가게가 없어요</span>}
+            </p>
             {routes && (
               <div className="routechips">
                 {routes.options.map((o) => (
@@ -153,7 +169,7 @@ export default function PickDest() {
               </div>
             )}
             {picked.lastTrainReal
-              ? <p className="small sub">여의도역에서 {clock(picked.lastTrain)}에 타면 {picked.name}역에 {clock(picked.lastTrainArrive)} 도착해요. 갈아타는 시간까지 맞춘 서울시 역 시간표 기준이에요.</p>
+              ? <p className="small sub">{ev.originStation?.name ?? '행사장'}역에서 {clock(picked.lastTrain)}에 타면 {picked.name}역에 {clock(picked.lastTrainArrive)} 도착해요. 갈아타는 시간까지 맞춘 서울시 역 시간표 기준이에요.</p>
               : picked.estimated && <p className="small sub">이 역은 시간표 자료가 없어 막차를 노선과 갈아타는 횟수로 어림했어요. 역에 붙은 시간표를 한 번 더 확인해 주세요.</p>}
           </>
         )}

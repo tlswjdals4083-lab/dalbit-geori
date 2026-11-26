@@ -162,7 +162,7 @@ export default function HoldPage() {
         {waitingEnd ? (
           <>
             <p className="big">미리 맡아 뒀어요</p>
-            <p className="sub small">행사가 끝나면 이 화면이 바뀌어요. 그때부터 5분 안에 출발을 눌러 주세요</p>
+            <p className="sub small">가게로 갈 때 "가게로 출발할게요"를 눌러 주세요. 행사 중에 먼저 나와도 돼요. 안 누르면 행사가 끝나고 5분 뒤 자리가 풀려요</p>
           </>
         ) : needDepart ? (
           <>
@@ -191,8 +191,8 @@ export default function HoldPage() {
       <footer className="foot">
         {waitingEnd || needDepart ? (
           <>
-            <button className="btn" disabled={waitingEnd} onClick={depart}>가게로 출발할게요</button>
-            {waitingEnd && <p className="small sub" style={{ textAlign: 'center' }}>행사가 끝나면 이 버튼이 켜져요</p>}
+            <button className="btn" onClick={depart}>가게로 출발할게요</button>
+            <p className="small sub" style={{ textAlign: 'center' }}>누른 때부터 {h.holdMinutes ? `${h.holdMinutes}분` : '정해진 시간'} 안에 도착해 주세요</p>
           </>
         ) : (
           h.qrCodeForDemo

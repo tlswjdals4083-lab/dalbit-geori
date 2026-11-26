@@ -68,7 +68,9 @@ public final class Repos {
 
     boolean existsByEventIdAndDeviceIdAndPreHoldTrueAndStatus(Long eventId, String deviceId, String status);
 
-    List<Hold> findByEventIdAndStatusAndPreHoldTrueAndConfirmByIsNull(Long eventId, String status);
+    List<Hold> findByEventIdAndStatusAndPreHoldTrueAndConfirmByIsNullAndDepartedAtIsNull(Long eventId, String status);
+
+    boolean existsByEventIdAndDeviceIdAndPreHoldTrueAndStatusAndDepartedAtIsNull(Long eventId, String deviceId, String status);
 
     List<Hold> findByEventIdAndStatusAndExpiresAtLessThanEqual(
         Long eventId, String status, LocalDateTime now);
