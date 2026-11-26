@@ -451,6 +451,12 @@ public class CitizenApi {
       m.put("rating", Math.round(reviews.avgRating(s.id) * 10) / 10.0);
       m.put("reviewCount", reviews.countByStoreId(s.id));
       dest.ifPresent(st -> m.put("stayUntil", Util.hhmm(recs.stayUntil(e, s, st))));
+      if (!atHome) {
+        int limit = dest.map(st -> recs.stayUntil(e, s, st)).orElse(s.lastOrderMin);
+        // 행사장 앞 역에서 타는 가게만(1~2정거장 가게는 그 역에서 타서 행사장 앞 줄을 안 선다)
+        if (hop == 0) m.put("waitTip", AreaService.waitTip(e, now, s.walkMin, limit));
+        m.put("perk", AreaService.spreadPerk(e, now, hop));
+      }
       out.add(m);
     }
     out.sort(Comparator.comparingInt(CitizenApi::listRank)
@@ -527,12 +533,19 @@ public class CitizenApi {
     m.put("lastOrder", Util.hhmm(s.lastOrderMin));
     m.put("benefit", s.benefitHidden ? null : s.benefitText);
     m.put("repliedAt", EventService.hhmm(e, d.repliedAt));
-    recentTrip(e, dev).ifPresent(dest -> {
+    Optional<Station> trip = recentTrip(e, dev);
+    trip.ifPresent(dest -> {
       int until = recs.stayUntil(e, s, dest);
       m.put("stayUntil", Util.hhmm(until));
       m.put("stayNote", Objects.equals(s.stationId, dest.id) ? "집 근처라 막차 걱정 없음"
           : "그때 나서면 " + dest.name + " 방향 막차 " + Util.hhmm(dest.lastTrainMin) + " 탑승");
     });
+    int hop = hopFor(e, s);
+    if (hop >= 0) {
+      int limit = trip.map(st -> recs.stayUntil(e, s, st)).orElse(s.lastOrderMin);
+      if (hop == 0) m.put("waitTip", AreaService.waitTip(e, now, s.walkMin, limit));
+      m.put("perk", AreaService.spreadPerk(e, now, hop));
+    }
     m.put("holdMinutes", SeatService.holdMinutes(e, s));
     m.put("walkFromVenue", SeatService.walkFromVenue(e, s));
     m.put("group", groupOf(s.category));
@@ -568,6 +581,15 @@ public class CitizenApi {
     return m;
   }
 
+  /** 가게가 행사장 역에서 몇 정거장 역 근처인지(시험가게 1은 행사장 앞). 아니면 -1 */
+  int hopFor(Event e, Store s) {
+    if ("venue".equals(s.demoPlace)) return 0;
+    if ("home".equals(s.demoPlace)) return -1;
+    Map<Long, String> names = new HashMap<>();
+    stations.findAll().forEach(st -> names.put(st.id, st.name));
+    return AreaService.hopOf(s, area.near(area.venueStation(e), e.venueLat, e.venueLng), names);
+  }
+
   private Optional<Station> recentTrip(Event e, String dev) {
     if (!Util.isUuid(dev)) return Optional.empty();
     return trips.findFirstByEventIdAndDeviceIdOrderByIdDesc(e.id, dev).flatMap(t -> stations.findById(t.destStationId));
@@ -578,7 +600,11 @@ public class CitizenApi {
   @PostMapping("/events/{eventId}/holds")
   public Map<String, Object> hold(@RequestHeader("X-Device-Id") String dev, @PathVariable Long eventId, @RequestBody HoldReq req) {
     Event e = events.get(eventId);
-    return holdDto(e, seats.createHold(e, device(dev), req.storeId(), req.partySize() == null ? 2 : req.partySize()));
+    Hold h = seats.createHold(e, device(dev), req.storeId(), req.partySize() == null ? 2 : req.partySize());
+    // 맡는 순간의 분산 혜택을 자리에 적어 둔다(나중에 행사장이 한산해져도 약속한 혜택은 그대로)
+    h.perk = stores.findById(h.storeId).map(s -> AreaService.spreadPerk(e, EventService.now(e), hopFor(e, s))).orElse(null);
+    if (h.perk != null) holds.save(h);
+    return holdDto(e, h);
   }
 
   @GetMapping("/events/{eventId}/holds/me")
@@ -614,6 +640,7 @@ public class CitizenApi {
     m.put("remainingSec", Math.max(0, java.time.Duration.between(now, expires).toSeconds()));
     m.put("simSpeed", "simulation".equals(e.mode) && !e.simPaused ? e.simSpeed : 0);
     m.put("benefit", s.benefitHidden ? null : s.benefitText);
+    m.put("perk", h.perk);
     m.put("qrCodeForDemo", demoLinks ? s.qrCode : null);
     m.put("preHold", h.preHold);
     m.put("departed", h.departedAt != null);

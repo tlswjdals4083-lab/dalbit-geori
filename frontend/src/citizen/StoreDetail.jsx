@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { citizen, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconBack, IconClock, IconGift, IconPeople, IconPin, IconWon, Thumb } from '../icons.jsx'
-import { Stars, clock, won } from './parts.jsx'
+import { PerkLine, Stars, WaitTipLine, clock, won } from './parts.jsx'
 import RouteMap, { RouteSummary, useRoute, useMyPosition, useTrip } from './RouteMap.jsx'
 
 const TABS = [['wait', '웨이팅'], ['menu', '메뉴'], ['review', '리뷰']]
@@ -63,6 +63,8 @@ export default function StoreDetail() {
             <li><IconWon size={18} />1인 평균 {won(s.avgPrice)}</li>
             <li><IconClock size={18} />{s.stayNote?.startsWith('집 근처') ? `집 근처라 막차 걱정 없음, 라스트오더 ${clock(s.lastOrder)}` : s.stayUntil ? `${clock(s.stayUntil)}까지 있어도 막차 탑승` : `라스트오더 ${clock(s.lastOrder)}`}</li>
           </ul>
+          <WaitTipLine t={s.waitTip} big />
+          <PerkLine text={s.perk} />
           {s.benefit && (
             <div className="dealcard">
               <span className="dealcard-icon"><IconGift size={24} /></span>

@@ -35,6 +35,23 @@ export function BenefitLine({ text }) {
   )
 }
 
+/** 줄 서는 시간 대신 가게에서: "끝나고 바로 역으로 가면 대기 약 25분 / 여기서 먹고 22:30에 나서면 약 3분" */
+export function WaitTipLine({ t, big }) {
+  if (!t) return null
+  return (
+    <span className={big ? 'waittip big' : 'waittip'}>
+      <span>{t.base} 역 대기 약 <b>{t.baseWait}분</b></span>
+      <span>여기서 먹고 <b>{clock(t.leaveAt)}</b>에 나서면 약 <b className="good">{t.leaveWait}분</b></span>
+    </span>
+  )
+}
+
+/** 분산 혜택(행사장 앞이 붐빌 때 1~2정거장 가게에서 더 주는 혜택, 자치구 예산) */
+export function PerkLine({ text }) {
+  if (!text) return null
+  return <span className="perkline"><b>분산 혜택</b><span>{text}</span></span>
+}
+
 /** 식당 목록 한 줄: 이름·별점 / 출구에서 몇 분 / 웨이팅·1인 금액 / (있으면) 오늘만 혜택 */
 export function StoreRow({ s }) {
   // 서울 행사(등록 안 됨)에서는 자리 맡기가 안 돼서 상세로 가지 않는다
@@ -57,6 +74,8 @@ export function StoreRow({ s }) {
           <span style={{ fontSize: 14, fontWeight: 700 }}>1인 {won(s.avgPrice)}</span>
         </span>
         <BenefitLine text={s.benefit} />
+        <PerkLine text={s.perk} />
+        <WaitTipLine t={s.waitTip} />
       </span>
     </Tag>
   )

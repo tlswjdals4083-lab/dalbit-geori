@@ -162,6 +162,43 @@ public class AreaService {
     return c;
   }
 
+  /** 종료 기준 m분에 행사장 앞 역으로 가면 대기 어림(분) */
+  public static int waitAt(long m) {
+    if (m > LEAVE_AT[LEAVE_AT.length - 1]) return 0;
+    int w = LEAVE_WAIT[0];
+    for (int i = 0; i < LEAVE_AT.length; i++) if (LEAVE_AT[i] <= m) w = LEAVE_WAIT[i];
+    return w;
+  }
+
+  /** 줄 서는 시간 대신 가게에서: 바로 역으로 갈 때 대기와, 가게에 있다가 나설 시각·그때 대기 */
+  public record WaitTip(String base, int baseWait, String leaveAt, int leaveWait) {}
+
+  /**
+   * 역 대기가 10분 이상일 때만 준다. 나설 시각 = 가게까지 걷고 30분 이상 머문 뒤, 역이 한산해지는 종료 60분 뒤 중 늦은 쪽.
+   * 그 시각이 머물 수 있는 마지막 시각(막차·라스트오더)을 넘으면 주지 않는다.
+   */
+  public static WaitTip waitTip(Event e, LocalDateTime now, int walkMin, int stayUntilMin) {
+    LocalDateTime end = e.endedAt != null ? e.endedAt : e.scheduledEnd;
+    long m = Duration.between(end, now).toMinutes();
+    int base = waitAt(Math.max(m, 0));
+    if (base < 10) return null;
+    long leave = Math.max(Math.max(m, 0) + walkMin + RecommendService.MIN_STAY, LEAVE_AT[LEAVE_AT.length - 1]);
+    int leaveMin = EventService.minutes(e, end.plusMinutes(leave));
+    if (leaveMin > stayUntilMin) return null;
+    return new WaitTip(m < 0 ? "끝나고 바로 역으로 가면" : "지금 역으로 가면", base, Util.hhmm(leaveMin), waitAt(leave));
+  }
+
+  /**
+   * 분산 혜택: 행사장 앞이 붐빌 때(약간 붐빔 이상) 1~2정거장 가게로 가면 더 주는 혜택. 비용은 자치구 인파 안전 예산이 낸다는 가정.
+   * shortcut: 시연 행사에만 고정 문구로 켠다. 자치구 예산과 가게별 혜택이 정해지면 행사별 설정으로 바꾼다.
+   */
+  public static String spreadPerk(Event e, LocalDateTime now, int hop) {
+    if (!"simulation".equals(e.mode) || hop < 1) return null;
+    LocalDateTime end = e.endedAt != null ? e.endedAt : e.scheduledEnd;
+    if (modelRank(Duration.between(end, now).toMinutes(), 0) < 3) return null;
+    return hop == 1 ? "음식 10% 더" : "음료 1잔 서비스";
+  }
+
   /** 나가는 시각별 행사장 앞 역 대기 어림. 행사가 끝나고 60분이 지나면 빈 목록. */
   public static List<Slot> leave(Event e, LocalDateTime now) {
     LocalDateTime end = e.endedAt != null ? e.endedAt : e.scheduledEnd;

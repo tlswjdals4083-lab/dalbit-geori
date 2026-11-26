@@ -5,7 +5,7 @@ import { IconBack, IconGift } from '../icons.jsx'
 import { Phone, useEvent } from '../event.jsx'
 import PushOptIn from './PushOptIn.jsx'
 import QrScanner from './QrScanner.jsx'
-import { clock } from './parts.jsx'
+import { PerkLine, clock } from './parts.jsx'
 import RouteMap, { RouteSummary, useRoute, useMyPosition, useStoreGeo, useTrip } from './RouteMap.jsx'
 
 function Review({ h, onDone }) {
@@ -112,6 +112,7 @@ export default function HoldPage() {
               </span>
             </div>
           )}
+          <PerkLine text={h.perk && `${h.perk} (계산할 때 이 화면을 보여 주세요)`} />
           <Review h={h} onDone={() => setH({ ...h, reviewed: true })} />
           <section className="stack" style={{ '--gap': '8px', paddingTop: 12, borderTop: '1px solid var(--line)' }}>
             <b>다 드시고 집 가는 길</b>
@@ -186,6 +187,7 @@ export default function HoldPage() {
         <RouteSummary route={route} start={start} />
         <p style={{ fontSize: 16 }}>{h.where}</p>
         {h.benefit && <span className="benefitline"><IconGift size={15} /><b>오늘만</b><span>{h.benefit}</span></span>}
+        <PerkLine text={h.perk} />
         {!waitingEnd && !needDepart && <p className="small sub">가게에 도착해 계산대의 QR을 찍으면 방문이 확인돼요.</p>}
         {waitingEnd && <PushOptIn eventId={ev.eventId} text="행사가 끝나면 출발 알림 받기" />}
         {error && <p className="error" role="alert">{error}</p>}

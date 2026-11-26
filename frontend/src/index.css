@@ -191,6 +191,12 @@ details[open] summary::after { content: ' 접기'; }
 .benefitline b { flex: none; }
 .benefitline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .benefitline svg { flex: none; }
+.waittip { display: flex; flex-direction: column; gap: 1px; font-size: 13px; color: var(--sub); padding: 6px 10px; border-radius: 10px; background: var(--wash); }
+.waittip b { color: var(--ink); }
+.waittip b.good { color: #15803D; }
+.waittip.big { font-size: 15px; padding: 12px 14px; gap: 3px; }
+.perkline { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
+.perkline b { flex: none; color: #fff; background: #15803D; font-size: 11px; padding: 2px 6px; border-radius: 6px; }
 .thumbtag { position: absolute; left: 6px; top: 6px; background: var(--tarp); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; }
 .chiptab { border: 0; cursor: pointer; }
 .chiptab.deal { background: var(--peach); color: var(--tarp-dark); font-weight: 600; }

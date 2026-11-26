@@ -418,7 +418,8 @@ public class MerchantApi {
         state = (eta.isAfter(now) ? EventService.hhmm(e, eta) + "쯤 도착" : "곧 도착");
         sub = EventService.hhmm(e, h.expiresAt) + "까지 자리 맡아 둠";
       }
-      guests.add(Map.of("who", h.partySize + "명", "coming", coming, "state", state, "sub", sub));
+      String who = h.partySize + "명" + (h.perk == null ? "" : ", 분산 혜택 " + h.perk);
+      guests.add(Map.of("who", who, "coming", coming, "state", state, "sub", sub));
     }
     List<Map<String, Object>> line = new ArrayList<>();
     // 자리가 나서 앱이 부르고 있는 손님(5분 안에 수락)도 사장님이 보이게 맨 위에

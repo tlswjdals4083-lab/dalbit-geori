@@ -49,6 +49,26 @@ class RulesTest {
   }
 
   @Test
+  void waitTipAndSpreadPerk() {
+    var e = new kr.encore.alley.domain.Event();
+    e.serviceDate = java.time.LocalDate.of(2026, 9, 5);
+    e.scheduledEnd = e.serviceDate.atTime(21, 30);
+    e.mode = "simulation";
+    var before = e.serviceDate.atTime(21, 0); // 종료 30분 전
+    var tip = kr.encore.alley.service.AreaService.waitTip(e, before, 5, 25 * 60);
+    assertEquals(25, tip.baseWait()); // 끝나고 바로 역으로 가면 25분
+    assertEquals("22:30", tip.leaveAt()); // 종료 60분 뒤 나서면
+    assertEquals(3, tip.leaveWait());
+    assertNull(kr.encore.alley.service.AreaService.waitTip(e, before, 5, 22 * 60)); // 막차 전에 못 머물면 안 줌
+    assertNull(kr.encore.alley.service.AreaService.waitTip(e, e.serviceDate.atTime(22, 40), 5, 25 * 60)); // 역이 한산해지면 안 줌
+    var after = e.serviceDate.atTime(21, 35);
+    assertNull(kr.encore.alley.service.AreaService.spreadPerk(e, after, 0)); // 행사장 앞은 혜택 없음
+    assertEquals("음식 10% 더", kr.encore.alley.service.AreaService.spreadPerk(e, after, 1));
+    assertEquals("음료 1잔 서비스", kr.encore.alley.service.AreaService.spreadPerk(e, after, 2));
+    assertNull(kr.encore.alley.service.AreaService.spreadPerk(e, e.serviceDate.atTime(20, 0), 2)); // 아직 안 붐빔
+  }
+
+  @Test
   void exposureCap() {
     assertFalse(RecommendService.crowded(5, 2)); // 남은 2팀 x 3 = 6명까지
     assertTrue(RecommendService.crowded(6, 2));
