@@ -18,6 +18,7 @@ public class RecommendService {
   public static final int MIN_STAY = 30;
   public static final int VIEWERS_PER_TABLE = 3;
   public static final int VIEW_WINDOW_MIN = 10;
+  public static final int LAST_TRAIN_BUFFER_MIN = 10;
 
   private final StoreRepo stores;
   private final StationRepo stations;
@@ -60,9 +61,10 @@ public class RecommendService {
     return stayUntilMin(s, dest);
   }
 
+  /** 막차 출발 - 역까지 걷는 시간 - 여유 10분(표 사고·개찰구 대기). 막차 걱정이 없으면 라스트오더. */
   public static int stayUntilMin(Store s, Station dest) {
     if (Objects.equals(s.stationId, dest.id)) return s.lastOrderMin;
-    return Math.min(dest.lastTrainMin - s.walkMin, s.lastOrderMin + 30);
+    return Math.min(dest.lastTrainMin - s.walkMin - LAST_TRAIN_BUFFER_MIN, s.lastOrderMin + 30);
   }
 
   @Transactional

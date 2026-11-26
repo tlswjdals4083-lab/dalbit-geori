@@ -35,6 +35,20 @@ class RulesTest {
   }
 
   @Test
+  void stayUntilLeavesTenMinutesForLastTrain() {
+    var dest = new kr.encore.alley.domain.Station();
+    dest.id = 2L;
+    dest.lastTrainMin = 24 * 60 + 30; // 00:30 막차
+    var s = new kr.encore.alley.domain.Store();
+    s.stationId = 1L;
+    s.walkMin = 5;
+    s.lastOrderMin = 25 * 60;
+    assertEquals(24 * 60 + 15, RecommendService.stayUntilMin(s, dest)); // 00:30 - 5분 - 여유 10분
+    s.stationId = 2L; // 내리는 역 근처면 라스트오더까지
+    assertEquals(25 * 60, RecommendService.stayUntilMin(s, dest));
+  }
+
+  @Test
   void exposureCap() {
     assertFalse(RecommendService.crowded(5, 2)); // 남은 2팀 x 3 = 6명까지
     assertTrue(RecommendService.crowded(6, 2));
