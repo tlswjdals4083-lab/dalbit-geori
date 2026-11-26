@@ -4,6 +4,7 @@ import { citizen, mmss, usePoll } from '../api.js'
 import { IconBack, IconGift } from '../icons.jsx'
 import { Phone, useEvent } from '../event.jsx'
 import PushOptIn from './PushOptIn.jsx'
+import QrScanner from './QrScanner.jsx'
 import { clock } from './parts.jsx'
 import RouteMap, { RouteSummary, useRoute, useMyPosition, useStoreGeo, useTrip } from './RouteMap.jsx'
 
@@ -41,6 +42,7 @@ export default function HoldPage() {
   const nav = useNavigate()
   const { code } = useParams() // 휴대폰 카메라로 가게 QR(/visit/<값>)을 찍고 들어온 경우
   const [error, setError] = useState(null)
+  const [scanning, setScanning] = useState(false)
   const [h, loadError, setH] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/holds/me`) : Promise.resolve(null)), 1000, [ev?.eventId])
   const trip = useTrip(ev)
   const geo = useStoreGeo(ev, h?.storeId)
@@ -68,10 +70,10 @@ export default function HoldPage() {
     scanned.current = true
     nav('/hold', { replace: true })
     if (h.status !== 'held') return
-    if (h.preHold && !h.departed && !h.eventEnded) setError('행사가 끝난 뒤에 가게 QR을 찍어 주세요')
-    else visitWith(code)
+    visitWith(code) // 미리 맡은 자리도 가게에 왔으면 바로 방문 확인(행사 중에 먼저 와도 된다)
   }, [code, h]) // eslint-disable-line react-hooks/exhaustive-deps
   const depart = call(() => citizen.post(`/holds/${h.holdId}/depart`))
+  const onScan = (qr) => { setScanning(false); visitWith(qr) }
 
   async function cancel() {
     if (!window.confirm('맡아 둔 자리를 풀까요? 다른 사람에게 바로 넘어가요.')) return
@@ -184,7 +186,7 @@ export default function HoldPage() {
         <RouteSummary route={route} start={start} />
         <p style={{ fontSize: 16 }}>{h.where}</p>
         {h.benefit && <span className="benefitline"><IconGift size={15} /><b>오늘만</b><span>{h.benefit}</span></span>}
-        {!waitingEnd && !needDepart && <p className="small sub">가게 계산대의 QR을 찍으면 자리가 확정돼요.</p>}
+        {!waitingEnd && !needDepart && <p className="small sub">가게에 도착해 계산대의 QR을 찍으면 방문이 확인돼요.</p>}
         {waitingEnd && <PushOptIn eventId={ev.eventId} text="행사가 끝나면 출발 알림 받기" />}
         {error && <p className="error" role="alert">{error}</p>}
       </main>
@@ -193,14 +195,17 @@ export default function HoldPage() {
           <>
             <button className="btn" onClick={depart}>가게로 출발할게요</button>
             <p className="small sub" style={{ textAlign: 'center' }}>누른 때부터 {h.holdMinutes ? `${h.holdMinutes}분` : '정해진 시간'} 안에 도착해 주세요</p>
+            <button className="linkbtn" style={{ alignSelf: 'center' }} onClick={() => setScanning(true)}>벌써 가게에 왔어요, QR 찍기</button>
           </>
         ) : (
-          h.qrCodeForDemo
-            ? <button className="btn" onClick={visit}>가게 QR 찍기 (시연)</button>
-            : <p className="note" style={{ textAlign: 'center' }}>도착하면 휴대폰 카메라로 계산대 QR을 찍어 주세요</p>
+          <>
+            <button className="btn" onClick={() => setScanning(true)}>가게 QR 찍기</button>
+            {h.qrCodeForDemo && <button className="linkbtn" style={{ alignSelf: 'center' }} onClick={visit}>시연: QR 없이 방문 확인</button>}
+          </>
         )}
         <button className="linkbtn" style={{ alignSelf: 'center' }} onClick={cancel}>못 가요, 자리 풀기</button>
       </footer>
+      {scanning && <QrScanner onCode={onScan} onClose={() => setScanning(false)} />}
     </Phone>
   )
 }

@@ -211,6 +211,7 @@ public class SeatService {
     requireNoActiveHold(e, device, now);
     days.lock(e.id, q.storeId);
     q.status = "accepted";
+    boolean pre = e.endedAt == null; // 행사 중에 수락: 미리 맡은 자리(행사 끝나고 출발 확인)
     Hold h = new Hold();
     h.eventId = e.id;
     h.storeId = q.storeId;
@@ -218,7 +219,8 @@ public class SeatService {
     h.partySize = q.partySize;
     h.status = "held";
     h.createdAt = now;
-    h.expiresAt = now.plusMinutes(holdMinutes(e, store(q.storeId)));
+    h.preHold = pre;
+    h.expiresAt = pre ? now.plusDays(1) : now.plusMinutes(holdMinutes(e, store(q.storeId)));
     holds.save(h);
     act(e, now, "hold", q.storeId, device);
     return h;
@@ -248,7 +250,7 @@ public class SeatService {
     for (QueueEntry q : queue.findByEventIdAndStatusAndOfferExpiresAtLessThanEqual(e.id, "offered", now)) {
       q.status = "expired";
     }
-    if (e.endedAt == null) return;
+    // 자리가 비면 행사 중이든 끝난 뒤든 줄 맨 앞 손님부터 부른다(행사 중에 수락하면 미리 맡은 자리가 된다)
     for (QueueEntry first : queue.findByEventIdAndStatus(e.id, "waiting")) {
       StoreDay d = days.findByEventIdAndStoreId(e.id, first.storeId).orElse(null);
       Store s = stores.findById(first.storeId).orElse(null);
