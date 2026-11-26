@@ -1,5 +1,5 @@
 import { clock } from './citizen/parts.jsx'
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { citizen, joinedStore, usePoll } from './api.js'
 import { IconHome, IconSeat, IconTicket, IconTrain } from './icons.jsx'
@@ -13,6 +13,9 @@ export function EventProvider({ children }) {
   const id = joined?.type === 'registered' ? joined.eventId : null
   const [ev, error] = usePoll(() => citizen.get(id ? `/events/current?eventId=${id}` : '/events/current'), 2000, [id])
   const setJoined = (j) => { joinedStore.set(j); setJoinedState(j) }
+  // 서버 DB가 다시 만들어지면(무료 서버 재배포) 기억해 둔 행사가 없어지거나 번호가 다른 행사로 바뀐다 → 다시 고르게 한다
+  const stale = id && ((error?.code === 'EVENT_NOT_FOUND') || (ev && ev.eventId === id && joined.name && ev.name !== joined.name))
+  useEffect(() => { if (stale) { joinedStore.set(null); setJoinedState(null) } }, [stale])
   return <EventContext.Provider value={{ ev: ev && (!id || ev.eventId === id) ? ev : null, error, joined, setJoined }}>{children}</EventContext.Provider>
 }
 

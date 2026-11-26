@@ -39,6 +39,8 @@ public class AreaService {
   private final SeoulDataService seoul;
   /** 서울 도시데이터에 없는 장소 이름(1시간 동안 다시 묻지 않음) */
   private final Map<String, Instant> noCityData = new ConcurrentHashMap<>();
+  /** 역별 0~2정거장 목록(노선망은 서버가 도는 동안 바뀌지 않으니 한 번만 센다. 목록은 8초마다 불린다) */
+  private final Map<String, List<SubwayRouteService.Near>> nearCache = new ConcurrentHashMap<>();
 
   public AreaService(SubwayRouteService subway, StationRepo stations, StoreRepo stores, StoreDayRepo days, SeatService seats, SeoulDataService seoul) {
     this.subway = subway;
@@ -63,7 +65,8 @@ public class AreaService {
   /** 0~2정거장 역들. 노선망 자료가 없으면 행사장 역 하나만. */
   public List<SubwayRouteService.Near> near(String station, double lat, double lng) {
     if (station == null) return List.of();
-    List<SubwayRouteService.Near> l = subway.within(station, MAX_HOPS);
+    List<SubwayRouteService.Near> l = nearCache.computeIfAbsent(station, k -> subway.within(k, MAX_HOPS));
+    if (l.isEmpty()) nearCache.remove(station); // 노선망을 아직 못 읽었을 때는 다음에 다시 센다
     return l.isEmpty() ? List.of(new SubwayRouteService.Near(station, 0, lat, lng)) : l;
   }
 
