@@ -64,7 +64,12 @@ public class TestStoreSeeder {
     Long yeouido = stations.findAll().stream().filter(s -> s.name.equals("여의도")).map(s -> s.id).findFirst().orElse(e.originStationId);
     for (int i = 0; i < CODES.length; i++) {
       String code = CODES[i];
-      if (links.findByTokenHashAndRevokedAtIsNull(Util.sha256(code)).isPresent()) continue;
+      String place = i == 0 ? "venue" : i == 1 ? "home" : null; // 시험가게 1은 행사장 앞, 2는 집 가는 길에 늘 나온다
+      var link = links.findByTokenHashAndRevokedAtIsNull(Util.sha256(code));
+      if (link.isPresent()) {
+        stores.findById(link.get().storeId).filter(st -> !java.util.Objects.equals(st.demoPlace, place)).ifPresent(st -> st.demoPlace = place);
+        continue;
+      }
       Store s = new Store();
       s.name = "시험가게 " + (i + 1);
       s.category = "한식";
@@ -78,6 +83,7 @@ public class TestStoreSeeder {
       s.lng = 126.9252 + i * 0.0007;
       s.avgPrice = 15000;
       s.verifyStatus = "none";
+      s.demoPlace = place;
       stores.save(s);
       s.qrCode = kr.encore.alley.common.Util.storeQr(s.id);
 

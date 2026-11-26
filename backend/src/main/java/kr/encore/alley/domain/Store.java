@@ -41,6 +41,8 @@ public class Store {
   public String licenseMessage;
   /** 서울시 착한가격업소 지정 여부(자료 대조) */
   public boolean goodPrice;
+  /** 사장님 시험가게의 시연 자리: venue(어느 행사든 행사장 앞), home(어느 집 방향이든 내리는 역). 보통 가게는 null */
+  public String demoPlace;
   /** 대표 사진 주소들(쉼표로 구분). 없으면 화면이 업종 그림을 보여 준다. */
   @Column(length = 2000)
   public String photoUrls;

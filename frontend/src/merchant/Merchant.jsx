@@ -4,6 +4,7 @@ import { merchant, role, usePoll } from '../api.js'
 import QRCode from 'qrcode'
 import { Phone } from '../event.jsx'
 import { IconBack } from '../icons.jsx'
+import AddressSearch from './AddressSearch.jsx'
 
 // 상인 화면 (M0~M3). 가게 전용 링크(/m/토큰) 하나로 들어온다. 하루 많아야 두 번 누르게.
 export default function Merchant() {
@@ -197,7 +198,7 @@ function Verify({ api, me, onDone, onSetup }) {
         <label className="stack small" style={{ '--gap': '6px' }}>사업자등록번호<input className="field" inputMode="numeric" placeholder="000-00-00000" value={no} onChange={(e) => setNo(e.target.value)} /></label>
         <label className="stack small" style={{ '--gap': '6px' }}>대표자 이름<input className="field" value={owner} onChange={(e) => setOwner(e.target.value)} /></label>
         <label className="stack small" style={{ '--gap': '6px' }}>개업일<input className="field" type="date" value={open} onChange={(e) => setOpen(e.target.value)} /></label>
-        <label className="stack small" style={{ '--gap': '6px' }}>사업장 주소<input className="field" placeholder="예: 서울 영등포구 여의나루로 67" value={addr} onChange={(e) => setAddr(e.target.value)} /></label>
+        <AddressSearch onChange={setAddr} />
         <p className="small sub">영업 신고 자료와 자동으로 맞춰 본 뒤 구청이 확인해요.</p>
         {error && <p className="error" role="alert">{error}</p>}
       </main>

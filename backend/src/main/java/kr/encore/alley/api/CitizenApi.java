@@ -405,8 +405,11 @@ public class CitizenApi {
     for (Store s : stores.findAll()) {
       if (!s.active || !"verified".equals(s.verifyStatus)) continue; // 인증 전 가게는 손님에게 안 보임
       int hop = AreaService.hopOf(s, near, stationNames);
+      int stop = hop >= 0 ? -1 : stopIndex(s, stops, stationNames, allStations);
+      // 사장님 시험가게: 1은 어느 행사든 행사장 앞, 2는 어느 집 방향이든 내리는 역에 둔다(시연용)
+      if ("venue".equals(s.demoPlace)) { hop = 0; stop = -1; }
+      if ("home".equals(s.demoPlace)) { hop = -1; stop = stops.isEmpty() ? -1 : stops.size() - 1; }
       boolean atOrigin = hop >= 0;
-      int stop = atOrigin ? -1 : stopIndex(s, stops, stationNames, allStations);
       boolean atHome = stop >= 0;
       if (!atOrigin && !atHome) continue;
       String g = groupOf(s.category);
@@ -418,8 +421,9 @@ public class CitizenApi {
       String status = !open ? "closed" : avail > 0 ? "open" : d.queueOpen ? "queue" : "closed";
       boolean crowded = "open".equals(status) && e.endedAt != null
           && RecommendService.crowded(acts.recentViewers(e.id, s.id, now.minusMinutes(RecommendService.VIEW_WINDOW_MIN), dev), avail);
-      String stopName = atHome ? stops.get(stop) : AreaService.stopOf(s, near, stationNames, hop);
-      long meters = Math.round(allStations.stream().filter(st -> st.name.equals(stopName))
+      String stopName = s.demoPlace != null ? (atHome ? stops.get(stop) : area.venueStation(e))
+          : atHome ? stops.get(stop) : AreaService.stopOf(s, near, stationNames, hop);
+      long meters = s.demoPlace != null ? s.walkMin * 67L : Math.round(allStations.stream().filter(st -> st.name.equals(stopName))
           .mapToDouble(st -> Util.meters(st.lat, st.lng, s.lat, s.lng)).min().orElse(0));
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("storeId", s.id);

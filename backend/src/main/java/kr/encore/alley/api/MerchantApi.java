@@ -208,6 +208,16 @@ public class MerchantApi {
     if (req.freeTables() != null) d.freeTables = Math.max(0, Math.min(s.tableCount, req.freeTables()));
     d.repliedFreeTables = d.freeTables;
     if (req.preHoldMax() != null) d.preHoldMax = Math.max(0, Math.min(d.freeTables, req.preHoldMax()));
+    // 시험가게(시연 자리가 정해진 가게)는 어느 행사에서나 보여야 해서 응답을 모든 행사에 똑같이 적용한다
+    if (s.demoPlace != null) for (Event o : events.all()) {
+      if (o.id.equals(e.id)) continue;
+      StoreDay od = day(o, s);
+      od.reply = d.reply;
+      od.repliedAt = EventService.now(o);
+      od.freeTables = d.freeTables;
+      od.repliedFreeTables = d.repliedFreeTables;
+      od.preHoldMax = d.preHoldMax;
+    }
     return today(token);
   }
 

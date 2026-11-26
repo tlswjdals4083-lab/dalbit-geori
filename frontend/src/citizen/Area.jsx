@@ -1,8 +1,33 @@
-import { Circle, CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
+import { useEffect, useRef } from 'react'
+import { Circle, CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import { CONGEST } from './Congestion.jsx'
 
 // 행사장 주변(0~2정거장) 역마다 인파 원, 그리고 "지금 나가면" 카드.
 // 목적: "행사장 바로 앞은 붐비니 두 정거장 더 가서 놀자"를 고를 수 있게 한다.
+
+/** 서울 범위의 간이 거리(m) */
+export const distM = (a, b) => Math.hypot((b.lng - a.lng) * 88200, (b.lat - a.lat) * 111000)
+
+/** 내 위치(휴대폰 안에서만 쓰고 서버로 보내지 않음)가 처음 잡히면 한 번만 그리로 옮긴다 */
+export function FlyOnce({ to, zoom }) {
+  const map = useMap()
+  const done = useRef(false)
+  useEffect(() => {
+    if (!to || done.current) return
+    done.current = true
+    map.setView([to.lat, to.lng], zoom ?? map.getZoom())
+  }, [to, map, zoom])
+  return null
+}
+
+export function MeMarker({ me }) {
+  if (!me) return null
+  return (
+    <CircleMarker center={[me.lat, me.lng]} radius={7} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }}>
+      <Tooltip permanent direction="bottom" offset={[0, 6]}>내 위치</Tooltip>
+    </CircleMarker>
+  )
+}
 
 export const hopLabel = (hop) => (hop === 0 ? '행사장 앞' : `${hop}정거장`)
 const NONE = { color: '#9CA3AF', label: '자료 없음' }
@@ -15,7 +40,9 @@ export function calmest(spots) {
   return mapSpots(spots).filter((s) => s.hop > 0 && s.rank > 0).sort((a, b) => a.rank - b.rank || a.hop - b.hop)[0]
 }
 
-export function AreaMap({ center, venueName, area, height = 210 }) {
+export function AreaMap({ center, venueName, area, me, height = 210 }) {
+  // 지도 기준점은 내 위치. 행사장에서 너무 멀면(8km 넘게) 행사장 주변을 먼저 보여 준다
+  const meNear = me && distM(me, { lat: center[0], lng: center[1] }) < 8000
   const spots = mapSpots(area?.spots)
   const venue = area?.spots?.find((s) => s.hop === 0)
   const calm = calmest(area?.spots)
@@ -43,6 +70,8 @@ export function AreaMap({ center, venueName, area, height = 210 }) {
           <CircleMarker center={center} radius={7} pathOptions={{ color: '#fff', fillColor: '#1B2140', fillOpacity: 1, weight: 3 }}>
             <Tooltip permanent direction="top" offset={[0, -6]}>{venueName}</Tooltip>
           </CircleMarker>
+          <MeMarker me={me} />
+          {meNear && <FlyOnce to={me} />}
         </MapContainer>
       </div>
       <div className="conglegend">

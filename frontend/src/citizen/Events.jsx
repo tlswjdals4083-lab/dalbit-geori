@@ -3,7 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { citizen } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconPin, IconTicket } from '../icons.jsx'
-import { clock } from './parts.jsx'
+import { clock, dist } from './parts.jsx'
+import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
+import { FlyOnce, MeMarker, distM } from './Area.jsx'
+import { useMyPosition } from './RouteMap.jsx'
+
+const SEOUL = { lat: 37.5665, lng: 126.978 }
 
 // 행사 고르기: 참가 중인 행사를 먼저 고르면 첫 화면이 그 행사장 주변(0~2정거장)으로 맞춰진다.
 // 등록 행사는 자리 맡기까지 되고, 서울 문화행사는 주변 맛집과 인파만 볼 수 있다.
@@ -13,7 +18,7 @@ function dateLabel(e) {
   return s === en ? s : `${s} ~ ${en}`
 }
 
-function RegCard({ e, joined, onJoin }) {
+function RegCard({ e, joined, onJoin, me }) {
   return (
     <article className="eventrow" style={{ alignItems: 'center' }}>
       <span className="stack" style={{ '--gap': '4px', flex: 1, minWidth: 0 }}>
@@ -23,7 +28,7 @@ function RegCard({ e, joined, onJoin }) {
           <span className="small sub">자리 맡기 되는 행사</span>
         </span>
         <b style={{ fontSize: 16 }}>{e.name}</b>
-        <span className="meta"><IconPin size={14} />{e.venue}</span>
+        <span className="meta"><IconPin size={14} />{e.venue}{me ? `, 내 위치에서 ${dist(Math.round(distM(me, { lat: e.venueLat, lng: e.venueLng })))}` : ''}</span>
         <span className="small">{e.ended ? `${clock(e.endedAt)}에 끝남` : `${clock(e.scheduledEnd)} 종료 예정`}{e.mode === 'simulation' ? ', 시연' : ''}</span>
       </span>
       {joined
@@ -40,6 +45,7 @@ export default function Events() {
   const [query, setQuery] = useState('')
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
+  const me = useMyPosition(null) // 휴대폰 안에서만 쓰고 서버로 보내지 않는다
 
   useEffect(() => {
     const t = setTimeout(() => setQuery(q.trim()), 300)
@@ -57,11 +63,12 @@ export default function Events() {
     nav('/home')
   }
 
-  const reg = data?.registered ?? []
+  const near = (a, b) => (me ? distM(me, a) - distM(me, b) : 0)
+  const reg = [...(data?.registered ?? [])].sort((a, b) => near({ lat: a.venueLat, lng: a.venueLng }, { lat: b.venueLat, lng: b.venueLng }))
   const ongoing = reg.filter((e) => e.phase === 'ongoing')
   const upcoming = reg.filter((e) => e.phase === 'upcoming')
   const ended = reg.filter((e) => e.phase === 'ended')
-  const seoul = data?.seoul ?? []
+  const seoul = me ? [...(data?.seoul ?? [])].sort((a, b) => near(a, b)) : data?.seoul ?? []
   const isJoined = (e) => joined?.type === 'registered' && joined.eventId === e.eventId
   const isJoinedSeoul = (e) => joined?.type === 'seoul' && joined.title === e.title
 
@@ -79,6 +86,23 @@ export default function Events() {
             지금 참가 중: <b>{joined.type === 'registered' ? joined.name : joined.title}</b>
           </div>
         )}
+        <div style={{ height: 200, borderRadius: 12, overflow: 'hidden', marginBottom: 10 }}>
+          <MapContainer center={[SEOUL.lat, SEOUL.lng]} zoom={12} zoomSnap={0.5} style={{ height: '100%' }} attributionControl={false}>
+            <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <FlyOnce to={me} zoom={13} />
+            {seoul.slice(0, 40).map((e, i) => (
+              <CircleMarker key={'s' + i} center={[e.lat, e.lng]} radius={5} pathOptions={{ color: '#fff', weight: 2, fillColor: '#1B2140', fillOpacity: 0.85 }}>
+                <Tooltip>{e.title}</Tooltip>
+              </CircleMarker>
+            ))}
+            {reg.map((e) => (
+              <CircleMarker key={'r' + e.eventId} center={[e.venueLat, e.venueLng]} radius={9} pathOptions={{ color: '#fff', weight: 3, fillColor: '#C2410C', fillOpacity: 1 }}>
+                <Tooltip>{e.name}</Tooltip>
+              </CircleMarker>
+            ))}
+            <MeMarker me={me} />
+          </MapContainer>
+        </div>
         <input className="field strong" type="search" aria-label="행사 검색" placeholder="행사 이름이나 장소로 찾기" value={q} onChange={(e) => setQ(e.target.value)} maxLength={40} />
       </div>
       <main>
@@ -87,11 +111,11 @@ export default function Events() {
         {data && reg.length === 0 && seoul.length === 0 && <p className="pad sub">"{query}"에 맞는 행사가 없어요.</p>}
 
         {ongoing.length > 0 && <h2 className="listhead">진행 중인 행사</h2>}
-        {ongoing.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} />)}
+        {ongoing.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} me={me} />)}
         {upcoming.length > 0 && <h2 className="listhead">참가할 수 있는 행사</h2>}
-        {upcoming.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} />)}
+        {upcoming.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} me={me} />)}
         {ended.length > 0 && <h2 className="listhead">끝난 행사</h2>}
-        {ended.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} />)}
+        {ended.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} me={me} />)}
 
         {seoul.length > 0 && (
           <>
