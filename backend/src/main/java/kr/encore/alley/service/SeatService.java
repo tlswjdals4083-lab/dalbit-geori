@@ -57,6 +57,7 @@ public class SeatService {
   }
 
   public int available(Event e, StoreDay d, LocalDateTime now) {
+    if (paused(d, now)) return 0; // 꽉 참: 새 자리는 안 받지만 목록에는 남고 줄은 설 수 있다
     long offers = queue.countByEventIdAndStoreIdAndStatusAndOfferExpiresAtAfter(e.id, d.storeId, "offered", now);
     return (int) Math.max(0, d.freeTables - activeHolds(e, d.storeId, now) - offers);
   }
@@ -72,10 +73,14 @@ public class SeatService {
     return (int) Math.max(0, Math.min(a, preHoldMax(d) - activePreHolds(e, d.storeId, now) - offers));
   }
 
-  /** 손님을 받는 중인가: 참여 중, 오늘 받는다고 응답, 꽉 참으로 멈추지 않음. */
+  /** 손님을 받는 중인가: 참여 중, 오늘 받는다고 응답. 꽉 참(paused)이어도 열려 있다(빈자리만 0). */
   public static boolean open(Store s, StoreDay d, LocalDateTime now) {
-    return s.active && "verified".equals(s.verifyStatus) && d != null && "accept".equals(d.reply)
-        && (d.pausedUntil == null || !d.pausedUntil.isAfter(now));
+    return s.active && "verified".equals(s.verifyStatus) && d != null && "accept".equals(d.reply);
+  }
+
+  /** 사장님이 "지금 꽉 찼어요"를 눌러 둔 동안. */
+  public static boolean paused(StoreDay d, LocalDateTime now) {
+    return d.pausedUntil != null && d.pausedUntil.isAfter(now);
   }
 
   /** 행사 중 미리 맡기를 받을 수 있는 테이블 수: 사장님이 정한 값, 안 정했으면 빈 테이블의 절반(최소 1). */
@@ -120,6 +125,12 @@ public class SeatService {
 
   @Transactional
   public Hold createHold(Event e, String device, Long storeId, int partySize) {
+    return createHold(e, device, storeId, partySize, false);
+  }
+
+  /** replace=true면 다른 가게에 맡아 둔 자리를 취소하고 새로 맡는다. 새 자리를 못 맡으면 트랜잭션이 되돌려 이전 자리도 그대로 남는다. */
+  @Transactional
+  public Hold createHold(Event e, String device, Long storeId, int partySize, boolean replace) {
     consents.requireCitizen(device);
     LocalDateTime now = EventService.now(e);
     boolean pre = e.endedAt == null;
@@ -128,7 +139,15 @@ public class SeatService {
     if (partySize < 1 || partySize > 8) throw ApiException.bad("BAD_PARTY_SIZE", "인원은 1~8명이에요");
     Store s = store(storeId);
     StoreDay d = days.lock(e.id, storeId).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "오늘 참여하지 않는 가게예요"));
-    requireNoActiveHold(e, device, now); // 잠근 뒤에 봐야 두 번 눌러도 하나만 생긴다
+    // 잠근 뒤에 봐야 두 번 눌러도 하나만 생긴다
+    holds.findFirstByEventIdAndDeviceIdOrderByIdDesc(e.id, device)
+        .filter(h -> "held".equals(h.status) && h.expiresAt.isAfter(now))
+        .ifPresent(old -> {
+          if (old.storeId.equals(storeId)) throw ApiException.conflict("HOLD_EXISTS", "이미 이 가게에 맡아 둔 자리가 있어요");
+          if (!replace) throw ApiException.conflict("HOLD_ELSEWHERE", "이미 " + store(old.storeId).name + "에 맡아 둔 자리가 있어요");
+          old.status = "cancelled";
+          act(e, now, "hold_replaced", old.storeId, device);
+        });
     if (!open(s, d, now)) throw ApiException.conflict("STORE_NOT_ACCEPTING", "지금은 손님을 받지 않아요");
     if (available(e, d, now) <= 0) {
       act(e, now, "hold_rejected", storeId, device);

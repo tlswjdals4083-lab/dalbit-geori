@@ -595,12 +595,12 @@ public class CitizenApi {
     return trips.findFirstByEventIdAndDeviceIdOrderByIdDesc(e.id, dev).flatMap(t -> stations.findById(t.destStationId));
   }
 
-  public record HoldReq(Long storeId, Integer partySize) {}
+  public record HoldReq(Long storeId, Integer partySize, Boolean replace) {}
 
   @PostMapping("/events/{eventId}/holds")
   public Map<String, Object> hold(@RequestHeader("X-Device-Id") String dev, @PathVariable Long eventId, @RequestBody HoldReq req) {
     Event e = events.get(eventId);
-    Hold h = seats.createHold(e, device(dev), req.storeId(), req.partySize() == null ? 2 : req.partySize());
+    Hold h = seats.createHold(e, device(dev), req.storeId(), req.partySize() == null ? 2 : req.partySize(), Boolean.TRUE.equals(req.replace()));
     // 맡는 순간의 분산 혜택을 자리에 적어 둔다(나중에 행사장이 한산해져도 약속한 혜택은 그대로)
     h.perk = stores.findById(h.storeId).map(s -> AreaService.spreadPerk(e, EventService.now(e), hopFor(e, s))).orElse(null);
     if (h.perk != null) holds.save(h);

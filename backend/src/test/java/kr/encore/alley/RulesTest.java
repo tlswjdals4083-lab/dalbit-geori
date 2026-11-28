@@ -27,6 +27,20 @@ class RulesTest {
   }
 
   @Test
+  void fullStoreStaysOpenForWaiting() {
+    var s = new kr.encore.alley.domain.Store();
+    s.active = true;
+    s.verifyStatus = "verified";
+    StoreDay d = new StoreDay();
+    d.reply = "accept";
+    var now = java.time.LocalDateTime.of(2026, 9, 5, 22, 0);
+    d.pausedUntil = now.plusMinutes(30); // 사장님이 "지금 꽉 찼어요"
+    assertTrue(SeatService.open(s, d, now)); // 목록에 남고 줄을 설 수 있다
+    assertTrue(SeatService.paused(d, now));
+    assertFalse(SeatService.paused(d, now.plusMinutes(30))); // 30분 뒤 다시 빈자리 안내
+  }
+
+  @Test
   void storeQrIsUnguessable() {
     String a = Util.storeQr(7L), b = Util.storeQr(7L);
     assertTrue(a.startsWith("S7-"));

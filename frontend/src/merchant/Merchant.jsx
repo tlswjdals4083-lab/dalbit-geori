@@ -365,7 +365,7 @@ function Live({ api, onChangeReply, onSetup }) {
   return (
     <Phone>
       <header className="pad stack divider" style={{ '--gap': '6px', paddingTop: 24 }}>
-        <span className="sub" style={{ fontSize: 14 }}>{live.storeName}, {live.paused ? `${live.pausedUntil}까지 안내 멈춤` : '지금 손님 안내 중'}</span>
+        <span className="sub" style={{ fontSize: 14 }}>{live.storeName}, {live.paused ? `${live.pausedUntil}까지 웨이팅만 받는 중` : '지금 손님 안내 중'}</span>
         {live.eventName && <span className="small sub">{live.eventName} 손님</span>}
         <div className="row">
           {live.paused ? (
@@ -423,7 +423,7 @@ function Live({ api, onChangeReply, onSetup }) {
         ) : (
           <button className="btn dark" style={{ height: 80, fontFamily: 'var(--sign)', fontSize: 34 }} onClick={() => update({ full: true })}>지금 꽉 찼어요</button>
         )}
-        <p className="small sub" style={{ textAlign: 'center' }}>{live.paused ? '누르면 바로 안내를 다시 시작해요' : '누르면 안내를 멈추고, 30분 뒤 다시 시작해요'}</p>
+        <p className="small sub" style={{ textAlign: 'center' }}>{live.paused ? '누르면 바로 빈자리 안내를 다시 시작해요' : live.queueOpen ? '30분 동안 자리 맡기는 멈추고 웨이팅만 받아요' : '30분 동안 자리 맡기를 멈춰요(지금은 대기도 안 받아요)'}</p>
       </footer>
     </Phone>
   )

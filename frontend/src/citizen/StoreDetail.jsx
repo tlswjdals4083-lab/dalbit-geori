@@ -20,12 +20,16 @@ export default function StoreDetail() {
   const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null)
   const [s] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/stores/${storeId}`) : Promise.resolve(null)), 5000, [ev?.eventId, storeId])
 
-  async function act(kind) {
+  async function act(kind, replace = false) {
     setError(null)
     try {
-      await citizen.post(`/events/${ev.eventId}/${kind === 'hold' ? 'holds' : 'queue'}`, { storeId: Number(storeId), partySize: party })
+      await citizen.post(`/events/${ev.eventId}/${kind === 'hold' ? 'holds' : 'queue'}`, { storeId: Number(storeId), partySize: party, replace })
       nav(kind === 'hold' ? '/hold' : '/queue')
     } catch (e) {
+      if (e.code === 'HOLD_ELSEWHERE') {
+        if (window.confirm(`${e.message}.\n자리는 한 곳만 맡을 수 있어요. 그 자리를 취소하고 여기에 맡을까요?`)) return act(kind, true)
+        return
+      }
       if (e.code === 'HOLD_EXISTS') return nav('/hold')
       if (e.code === 'QUEUE_EXISTS') return nav('/queue')
       if (e.code === 'AGREEMENT_REQUIRED') return nav('/consent')
