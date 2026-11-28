@@ -34,6 +34,7 @@ function NearList({ list, area }) {
     <div key={g.stop}>
       <p className="listsub">
         {g.stop}역, {hopLabel(g.hop)}{spot(g.stop)?.level ? <span>, 지금 <b>{spot(g.stop).level}</b></span> : null}
+        {spot(g.stop)?.waitMin > 0 ? <span>, 역 대기 약 {spot(g.stop).waitMin}분</span> : null}
       </p>
       {g.items.map((s) => <StoreRow key={s.storeId} s={s} />)}
     </div>

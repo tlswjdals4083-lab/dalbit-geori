@@ -83,6 +83,67 @@ class RulesTest {
   }
 
   @Test
+  void endDetectorFindsSurgeWithFallingCrowd() {
+    var t = java.time.LocalDateTime.of(2026, 9, 5, 20, 30);
+    // 5분마다: 인구는 21:30까지 그대로, 그 뒤 빠지고, 승차는 21:35에 평소의 2배를 넘는다
+    int[][] v = {{350000, 300}, {352000, 320}, {355000, 310}, {356000, 330}, {357000, 320}, {358000, 340}, {359000, 330},
+        {360000, 350}, {359000, 340}, {358000, 360}, {357000, 350}, {356000, 340}, {355000, 360}, {320000, 900}, {300000, 1200}};
+    var rs = new java.util.ArrayList<kr.encore.alley.service.EndDetector.Reading>();
+    for (int i = 0; i < v.length; i++) rs.add(new kr.encore.alley.service.EndDetector.Reading(t.plusMinutes(5L * i), v[i][0], v[i][1]));
+    assertEquals(t.plusMinutes(65), kr.encore.alley.service.EndDetector.detect(rs, t)); // 21:35
+    assertNull(kr.encore.alley.service.EndDetector.detect(rs.subList(0, 13), t)); // 급증 전에는 감지 안 함
+    // 승차가 뛰어도 인구가 그대로면(행사 중 일시적 이동) 감지하지 않는다
+    var steady = new java.util.ArrayList<kr.encore.alley.service.EndDetector.Reading>();
+    for (int i = 0; i < 6; i++) steady.add(new kr.encore.alley.service.EndDetector.Reading(t.plusMinutes(5L * i), 360000, i == 5 ? 1000 : 300));
+    assertNull(kr.encore.alley.service.EndDetector.detect(steady, t));
+  }
+
+  @Test
+  void stationWaitScalesByLoad() {
+    var st = java.util.List.of(stat("5호선", "여의도", 2.9, false), stat("9호선", "여의도", 1.9, false),
+        stat("9호선", "국회의사당", 2.8, false), stat("5호선", "여의나루", 1.1, true));
+    var normal = Map.of("5호선|여의도", new int[] {25828, 5425}, "9호선|여의도", new int[] {28321, 5579},
+        "9호선|국회의사당", new int[] {15299, 3426}, "5호선|여의나루", new int[] {13820, 1988});
+    Double venue = kr.encore.alley.service.AreaService.load(st, normal, "여의도");
+    assertEquals(25, kr.encore.alley.service.AreaService.stationWait(0, venue, venue)); // 행사장 앞 역은 그대로
+    assertEquals(30, kr.encore.alley.service.AreaService.stationWait(0, venue, kr.encore.alley.service.AreaService.load(st, normal, "국회의사당")));
+    assertNull(kr.encore.alley.service.AreaService.load(st, normal, "여의나루")); // 무정차 노선은 빼서 자료 없음
+    assertNull(kr.encore.alley.service.AreaService.stationWait(0, venue, null));
+  }
+
+  static kr.encore.alley.domain.StationStat stat(String line, String name, double ratio, boolean blocked) {
+    var s = new kr.encore.alley.domain.StationStat();
+    s.line = line;
+    s.station = name;
+    s.ratio = ratio;
+    s.blocked = blocked;
+    return s;
+  }
+
+  @Test
+  void perkTestSplitsDevicesInHalf() {
+    var e = new kr.encore.alley.domain.Event();
+    int hidden = 0;
+    for (int i = 0; i < 1000; i++) if (kr.encore.alley.service.AreaService.perkHidden(e, java.util.UUID.randomUUID().toString())) hidden++;
+    assertEquals(0, hidden); // 꺼져 있으면 모두 혜택을 본다
+    e.perkTest = true;
+    for (int i = 0; i < 1000; i++) if (kr.encore.alley.service.AreaService.perkHidden(e, java.util.UUID.randomUUID().toString())) hidden++;
+    assertTrue(hidden > 420 && hidden < 580, "절반쯤: " + hidden);
+    String d = java.util.UUID.randomUUID().toString();
+    assertEquals(kr.encore.alley.service.AreaService.perkHidden(e, d), kr.encore.alley.service.AreaService.perkHidden(e, d)); // 같은 기기는 늘 같은 묶음
+  }
+
+  @Test
+  void rateLimitPerDevice() {
+    var f = new kr.encore.alley.common.RateLimitFilter();
+    long now = 1_000_000;
+    for (int i = 0; i < 6; i++) assertTrue(f.allow("hold-dev", "d1", now));
+    assertFalse(f.allow("hold-dev", "d1", now)); // 1분에 7번째는 막힘
+    assertTrue(f.allow("hold-dev", "d2", now)); // 다른 기기는 따로
+    assertTrue(f.allow("hold-dev", "d1", now + 60)); // 1분 지나면 다시
+  }
+
+  @Test
   void exposureCap() {
     assertFalse(RecommendService.crowded(5, 2)); // 남은 2팀 x 3 = 6명까지
     assertTrue(RecommendService.crowded(6, 2));

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { merchant, role, usePoll } from '../api.js'
+import OwnerPush from './OwnerPush.jsx'
 import QRCode from 'qrcode'
 import { Phone } from '../event.jsx'
 import { IconBack } from '../icons.jsx'
@@ -411,7 +412,15 @@ function Live({ api, onChangeReply, onSetup }) {
         ))}
         {live.queue.length > 0 && <p className="small sub" style={{ marginTop: 10 }}>테이블이 비면 1번 손님을 앱이 불러요.</p>}
         <StoreQr code={live.qrCode} name={live.storeName} />
-        <div className="row" style={{ marginTop: 12 }}>
+        <OwnerPush api={api} count={live.pushCount} />
+        {live.settlement && (
+          <p className="small sub" style={{ marginTop: 12 }}>
+            이번 행사 방문 확인 {live.settlement.visits}팀, 수수료 {live.settlement.charged.toLocaleString('ko-KR')}원
+            {live.settlement.pilotFree ? `(시범 운영 기간이라 무료, 정상 요금 ${live.settlement.fee.toLocaleString('ko-KR')}원)` : ''}
+            {live.settlement.perkTeams > 0 ? `. 분산 혜택 ${live.settlement.perkTeams}팀은 자치구가 보전해요` : ''}
+          </p>
+        )}
+        <div className="linkrow" style={{ marginTop: 12 }}>
           <button className="linkbtn" onClick={onChangeReply}>오늘 받기 설정 바꾸기</button>
           <button className="linkbtn" onClick={onSetup}>가게 정보 고치기(사진·메뉴·위치)</button>
           <SwitchRole />

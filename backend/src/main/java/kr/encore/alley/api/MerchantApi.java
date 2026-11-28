@@ -31,10 +31,14 @@ public class MerchantApi {
   private final StationRepo stations;
   private final MenuRepo menus;
   private final PhotoRepo photos;
+  private final PushSubRepo pushSubs;
+  private final SettlementService settlement;
 
   public MerchantApi(EventService events, SeatService seats, ConsentService consents, MerchantLinkRepo links,
       StoreRepo stores, StoreDayRepo days, HoldRepo holds, QueueRepo queue, SeoulDataService seoul,
-      StationRepo stations, MenuRepo menus, PhotoRepo photos) {
+      StationRepo stations, MenuRepo menus, PhotoRepo photos, PushSubRepo pushSubs, SettlementService settlement) {
+    this.pushSubs = pushSubs;
+    this.settlement = settlement;
     this.stations = stations;
     this.menus = menus;
     this.photos = photos;
@@ -450,7 +454,46 @@ public class MerchantApi {
     m.put("paused", paused);
     m.put("pausedUntil", paused ? EventService.hhmm(e, d.pausedUntil) : null);
     m.put("nowText", EventService.hhmm(e, now));
+    SettlementService.Line bill = settlement.line(e, s);
+    m.put("settlement", Map.of("visits", bill.visits(), "fee", bill.fee(), "charged", bill.charged(),
+        "pilotFree", settlement.pilotFree(), "perkTeams", bill.perkTeams(), "perkRefund", bill.perkRefund()));
+    m.put("pushCount", pushSubs.findByStoreId(s.id).size());
     return m;
+  }
+
+  /** 사장님 알림 받기: 손님이 자리를 맡거나 줄을 서면 이 휴대폰에 알린다. 한 가게에 여러 휴대폰(직원)을 둘 수 있다. */
+  @PutMapping("/push")
+  @Transactional
+  public Map<String, Object> subscribePush(@RequestHeader("X-Merchant-Token") String token, @RequestBody PushApi.SubReq req) {
+    Store s = auth(token, true);
+    if (req == null || req.endpoint() == null || req.endpoint().length() > 1000 || !PushService.allowedEndpoint(req.endpoint()))
+      throw ApiException.bad("BAD_PUSH_ENDPOINT", "이 브라우저의 알림 주소를 쓸 수 없어요");
+    if (req.keys() == null || !PushApi.validKey(req.keys().p256dh(), 87, 88) || !PushApi.validKey(req.keys().auth(), 22, 24))
+      throw ApiException.bad("BAD_PUSH_KEY", "알림 키 형식이 맞지 않아요");
+    if (pushSubs.findByStoreId(s.id).size() >= 10 && pushSubs.findFirstByStoreIdAndEndpoint(s.id, req.endpoint()).isEmpty())
+      throw ApiException.conflict("PUSH_LIMIT", "알림을 받는 휴대폰은 한 가게에 10대까지예요");
+    PushSub p = pushSubs.findFirstByStoreIdAndEndpoint(s.id, req.endpoint()).orElseGet(() -> {
+      PushSub n = new PushSub();
+      n.storeId = s.id;
+      n.deviceId = "store-" + s.id;
+      n.createdAt = Instant.now();
+      return n;
+    });
+    p.endpoint = req.endpoint();
+    p.p256dh = req.keys().p256dh();
+    p.auth = req.keys().auth();
+    pushSubs.save(p);
+    return Map.of("ok", true);
+  }
+
+  public record EndpointReq(String endpoint) {}
+
+  @PostMapping("/push/off")
+  @Transactional
+  public Map<String, Object> unsubscribePush(@RequestHeader("X-Merchant-Token") String token, @RequestBody EndpointReq req) {
+    Store s = auth(token, false);
+    if (req != null && req.endpoint() != null) pushSubs.findFirstByStoreIdAndEndpoint(s.id, req.endpoint()).ifPresent(pushSubs::delete);
+    return Map.of("ok", true);
   }
 
   public record LiveReq(Boolean full, Integer tablesDelta, Boolean queueOpen) {}

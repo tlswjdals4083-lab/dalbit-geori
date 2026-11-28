@@ -1,0 +1,106 @@
+// 핵심 흐름 확인(배포 전·CI). 메모리 DB + 시연 링크를 켠 백엔드에 대고 돈다.
+//   API=http://127.0.0.1:8080/api/v1 ADMIN_ID=... ADMIN_PW=... node tests/e2e/flows.mjs
+// 확인하는 것: 다른 가게 자리를 맡으면 이전 자리 취소, 꽉 찬 가게도 목록에 남고 줄 서기, 기기당 요청 제한,
+// 실시간 행사 시간 설정과 종료, 분산 혜택 효과 비교·정산·운영 상태 API.
+import { randomUUID } from 'node:crypto'
+import assert from 'node:assert/strict'
+
+const API = process.env.API ?? 'http://127.0.0.1:8080/api/v1'
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+function client(headers) {
+  return async (m, p, b) => {
+    const r = await fetch(API + p, { method: m, headers: { 'Content-Type': 'application/json', ...headers }, body: b && JSON.stringify(b) })
+    const t = await r.text()
+    const body = t ? JSON.parse(t) : null
+    if (r.status >= 300) { const e = new Error(`${m} ${p} ${r.status} ${t}`); e.status = r.status; e.body = body; throw e }
+    return body
+  }
+}
+const fails = async (fn) => { try { await fn(); return null } catch (e) { return e } }
+const step = (name) => console.log('✓', name)
+
+for (let i = 0; ; i++) { try { await fetch(API + '/events/current'); break } catch { if (i > 120) throw new Error('server not up'); await sleep(2000) } }
+
+async function guest() {
+  const c = client({ 'X-Device-Id': randomUUID() })
+  const pol = await c('GET', '/policies/current')
+  await c('POST', '/consents', { items: Object.keys(pol.citizen).map((k) => ({ docType: k, agreed: true })) })
+  return c
+}
+async function trip(c, eid) {
+  const sts = await c('GET', `/events/${eid}/stations`)
+  const dest = sts.find((s) => s.name === '신길') ?? sts.find((s) => s.lastTrain)
+  await c('POST', `/events/${eid}/trips`, { destinationStationId: dest.id, routeKind: 'subway' })
+}
+
+const g1 = await guest(), g2 = await guest(), g3 = await guest()
+const ev = await g1('GET', '/events/current')
+const eid = ev.eventId
+for (const g of [g1, g2, g3]) await trip(g, eid)
+let cards = await g1('GET', `/events/${eid}/stores`)
+const free = cards.filter((c) => c.status === 'open' && c.availableTables > 0 && c.storeId)
+assert.ok(free.length >= 2, '빈자리 있는 가게가 2곳 이상 필요')
+const [A, B] = free
+
+// 1. 자리 바꿔 맡기
+await g1('POST', `/events/${eid}/holds`, { storeId: A.storeId, partySize: 2 })
+assert.equal((await fails(() => g1('POST', `/events/${eid}/holds`, { storeId: B.storeId, partySize: 2 })))?.body?.code, 'HOLD_ELSEWHERE')
+await g1('POST', `/events/${eid}/holds`, { storeId: B.storeId, partySize: 2, replace: true })
+assert.equal((await g1('GET', `/events/${eid}/holds/me`)).storeId, B.storeId)
+step('다른 가게 자리를 맡으면 확인 뒤 이전 자리 취소')
+
+// 2. 꽉 참: 목록에 남고 자리 맡기는 막히고 줄 서기는 된다
+const m = client({ 'X-Merchant-Token': `demo-store-${A.storeId}` })
+await m('POST', '/merchant/live', { full: true })
+cards = await g2('GET', `/events/${eid}/stores`)
+const a = cards.find((c) => c.storeId === A.storeId)
+assert.equal(a?.status, 'queue')
+assert.equal((await fails(() => g2('POST', `/events/${eid}/holds`, { storeId: A.storeId, partySize: 2 })))?.body?.code, 'NO_TABLE')
+await g2('POST', `/events/${eid}/queue`, { storeId: A.storeId, partySize: 2 })
+const live = await m('GET', '/merchant/live')
+assert.equal(live.queue.length, 1)
+assert.ok(live.settlement && typeof live.settlement.visits === 'number', '사장님 화면에 정산 요약')
+await m('POST', '/merchant/live', { full: false })
+step('꽉 찬 가게도 목록에 남아 줄을 받고, 사장님 화면에 정산 요약')
+
+// 3. 기기당 자리 맡기 요청 제한(1분에 6번)
+let limited = null
+for (let i = 0; i < 8 && !limited; i++) {
+  const e = await fails(() => g3('POST', `/events/${eid}/holds`, { storeId: 999999, partySize: 2 }))
+  if (e?.status === 429) limited = e
+}
+assert.equal(limited?.body?.code, 'RATE_LIMITED')
+step('기기 하나가 자리 맡기를 1분에 7번 넘게 보내면 막힘')
+
+// 4. 행정: 실시간 행사 시간 설정, 종료, 효과 비교·정산·운영 상태
+if (process.env.ADMIN_ID && process.env.ADMIN_PW) {
+  const login = await client({})('POST', '/admin/auth/login', { loginId: process.env.ADMIN_ID, password: process.env.ADMIN_PW })
+  const ad = client({ Authorization: 'Bearer ' + login.accessToken })
+  const pad = (n) => String(n).padStart(2, '0')
+  // 서버는 서울 시각으로 본다
+  const seoul = (d) => { const s = new Date(d.getTime() + 9 * 3600e3); return `${s.getUTCFullYear()}-${pad(s.getUTCMonth() + 1)}-${pad(s.getUTCDate())}T${pad(s.getUTCHours())}:${pad(s.getUTCMinutes())}` }
+  const now = new Date()
+  let st = await ad('PUT', `/admin/events/${eid}/schedule`, { mode: 'live', startAt: seoul(new Date(now - 10 * 60e3)), endAt: seoul(new Date(+now + 50 * 60e3)) })
+  assert.equal(st.mode, 'live')
+  assert.equal(st.started, true)
+  assert.equal(st.ended, false)
+  st = await ad('PUT', `/admin/events/${eid}/perk-test`, { on: true })
+  assert.equal(st.perkTest, true)
+  const x = await ad('GET', `/admin/events/${eid}/experiment`)
+  assert.equal(x.groups.length, 2)
+  st = await ad('POST', `/admin/events/${eid}/end`)
+  assert.equal(st.ended, true)
+  const bill = await ad('GET', `/admin/events/${eid}/settlement`)
+  assert.ok(Array.isArray(bill.lines))
+  const ops = await ad('GET', '/admin/ops')
+  assert.ok(ops.requests > 0)
+  const chk = await ad('GET', `/admin/events/${eid}/end-check`)
+  assert.equal(chk.endSource, 'manual')
+  // 시연으로 되돌리기(기록이 비워진다)
+  st = await ad('PUT', `/admin/events/${eid}/schedule`, { mode: 'simulation', startAt: '2026-09-05T19:00', endAt: '2026-09-05T21:30' })
+  assert.equal(st.mode, 'simulation')
+  step('실시간 행사 시간 설정·종료, 효과 비교·정산·운영 상태·종료 감지 API')
+} else {
+  console.log('- 행정 확인은 ADMIN_ID, ADMIN_PW가 없어 건너뜀')
+}
+console.log('ALL OK')

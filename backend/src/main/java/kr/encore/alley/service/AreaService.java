@@ -27,7 +27,8 @@ public class AreaService {
   static final int[] LEAVE_AT = {-30, -15, 0, 15, 30, 60};
   static final int[] LEAVE_WAIT = {0, 3, 25, 20, 10, 3};
 
-  public record Spot(String name, int hop, double lat, double lng, int rank, String level, String source, int stores) {}
+  /** waitMin: 지금 이 역으로 가면 대기 어림(분). 행사날 승차 자료가 있는 역만, 없으면 null */
+  public record Spot(String name, int hop, double lat, double lng, int rank, String level, String source, int stores, Integer waitMin) {}
 
   public record Slot(String at, int offsetMin, int waitMin, int rank, boolean now) {}
 
@@ -42,7 +43,13 @@ public class AreaService {
   /** 역별 0~2정거장 목록(노선망은 서버가 도는 동안 바뀌지 않으니 한 번만 센다. 목록은 8초마다 불린다) */
   private final Map<String, List<SubwayRouteService.Near>> nearCache = new ConcurrentHashMap<>();
 
-  public AreaService(SubwayRouteService subway, StationRepo stations, StoreRepo stores, StoreDayRepo days, SeatService seats, SeoulDataService seoul) {
+  private final StationStatRepo stats;
+  /** 역별 평소 승차 [하루 평균, 가장 많은 시간대 평균]. 키 = "노선|역" */
+  private final Map<String, int[]> normal = loadNormal();
+
+  public AreaService(SubwayRouteService subway, StationRepo stations, StoreRepo stores, StoreDayRepo days, SeatService seats, SeoulDataService seoul,
+      StationStatRepo stats) {
+    this.stats = stats;
     this.subway = subway;
     this.stations = stations;
     this.stores = stores;
@@ -116,10 +123,56 @@ public class AreaService {
     return build(near(st, lat, lng), null, null, 0);
   }
 
+  /**
+   * 서울 열린데이터 CardSubwayTime(2026년 8월, 역별 시간대 승차) 요약을 읽는다. Docker에서는 data/, 개발 PC에서는 seed/.
+   * 이 자료는 한 달 합계라 행사날 시간대를 따로 볼 수 없어서, 역끼리 비교하는 데만 쓴다(loadRatio).
+   */
+  @SuppressWarnings("unchecked")
+  static Map<String, int[]> loadNormal() {
+    for (String p : List.of("data/seoul/subway_hourly.json", "seed/seoul/subway_hourly.json")) {
+      java.io.File f = new java.io.File(p);
+      if (!f.exists()) continue;
+      try {
+        Map<String, Object> root = tools.jackson.databind.json.JsonMapper.builder().build().readValue(f, Map.class);
+        Map<String, int[]> out = new HashMap<>();
+        ((Map<String, Map<String, Number>>) root.get("stations")).forEach((k, v) -> out.put(k, new int[] {v.get("day").intValue(), v.get("peak").intValue()}));
+        return out;
+      } catch (Exception ex) {
+        return Map.of();
+      }
+    }
+    return Map.of();
+  }
+
+  /**
+   * 역 하나의 행사날 부담: 노선마다 (행사날 승차 배수 - 1) × 평소 하루 승차를 더하고, 평소 가장 붐비는 한 시간 승차의 합으로 나눈다.
+   * "평소 처리하던 양에 비해 얼마나 더 몰렸나"라서, 행사장 앞 역과 견주면 그 역의 대기가 몇 배인지 어림할 수 있다.
+   * 무정차였던 노선은 뺀다. 자료가 없으면 null.
+   */
+  public static Double load(List<StationStat> st, Map<String, int[]> normal, String station) {
+    double extra = 0, cap = 0;
+    for (StationStat s : st) {
+      if (!s.station.equals(station) || s.blocked) continue;
+      int[] n = normal.get(s.line + "|" + s.station);
+      if (n == null || n[1] == 0) continue;
+      extra += Math.max(0, s.ratio - 1) * n[0];
+      cap += n[1];
+    }
+    return cap == 0 ? null : extra / cap;
+  }
+
+  /** 행사장 앞 역 대기(waitAt)를 역별 부담 비율로 나눠 준 대기 어림. 자료가 없는 역은 null. */
+  public static Integer stationWait(long m, Double venueLoad, Double stationLoad) {
+    if (venueLoad == null || stationLoad == null || venueLoad <= 0) return null;
+    return (int) Math.round(waitAt(m) * stationLoad / venueLoad);
+  }
+
   private List<Spot> build(List<SubwayRouteService.Near> near, Event e, LocalDateTime now, long m) {
     Map<Long, String> names = new HashMap<>();
     stations.findAll().forEach(s -> names.put(s.id, s.name));
     List<Store> all = stores.findAll().stream().filter(s -> s.active && "verified".equals(s.verifyStatus)).toList();
+    List<StationStat> st = e == null ? List.of() : stats.findByEventIdOrderByRatioDesc(e.id);
+    Double venueLoad = e == null ? null : load(st, normal, venueStation(e));
     List<Spot> out = new ArrayList<>();
     for (SubwayRouteService.Near n : near) {
       List<Store> here = all.stream().filter(s -> hopOf(s, near, names) == n.hop() && stopOf(s, near, names, n.hop()).equals(n.name())).toList();
@@ -134,7 +187,8 @@ public class AreaService {
         source = c.isEmpty() ? "자료 없음" : "서울시 실시간 도시데이터";
         if (e != null && full(e, here, now)) rank = Math.max(rank, 3);
       }
-      out.add(new Spot(n.name(), n.hop(), n.lat(), n.lng(), rank, rank > 0 ? LEVEL[rank] : "", source, here.size()));
+      Integer wait = e == null ? null : stationWait(m, venueLoad, load(st, normal, n.name()));
+      out.add(new Spot(n.name(), n.hop(), n.lat(), n.lng(), rank, rank > 0 ? LEVEL[rank] : "", source, here.size(), wait));
     }
     return out;
   }
@@ -188,12 +242,23 @@ public class AreaService {
     return new WaitTip(m < 0 ? "끝나고 바로 역으로 가면" : "지금 역으로 가면", base, Util.hhmm(leaveMin), waitAt(leave));
   }
 
+  /** 효과 비교 중 혜택을 보여 주지 않는 묶음: 기기 번호로 반씩 나눈다. 같은 기기는 늘 같은 묶음이다. */
+  public static boolean perkHidden(Event e, String device) {
+    return e.perkTest && device != null && Math.floorMod(device.hashCode(), 2) == 1;
+  }
+
+  /** 기기별 분산 혜택(효과 비교 중이면 절반은 받지 않는다) */
+  public static String spreadPerk(Event e, LocalDateTime now, int hop, String device) {
+    return perkHidden(e, device) ? null : spreadPerk(e, now, hop);
+  }
+
   /**
    * 분산 혜택: 행사장 앞이 붐빌 때(약간 붐빔 이상) 1~2정거장 가게로 가면 더 주는 혜택. 비용은 자치구 인파 안전 예산이 낸다는 가정.
-   * shortcut: 시연 행사에만 고정 문구로 켠다. 자치구 예산과 가게별 혜택이 정해지면 행사별 설정으로 바꾼다.
+   * 붐빔은 종료 기준 시각 모형으로 본다(시연·실시간 같음).
+   * shortcut: 혜택 문구가 고정이다. 자치구 예산과 가게별 혜택이 정해지면 행사별 설정으로 바꾼다.
    */
   public static String spreadPerk(Event e, LocalDateTime now, int hop) {
-    if (!"simulation".equals(e.mode) || hop < 1) return null;
+    if (hop < 1) return null;
     LocalDateTime end = e.endedAt != null ? e.endedAt : e.scheduledEnd;
     if (modelRank(Duration.between(end, now).toMinutes(), 0) < 3) return null;
     return hop == 1 ? "음식 10% 더" : "음료 1잔 서비스";

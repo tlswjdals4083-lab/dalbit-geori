@@ -41,11 +41,22 @@ public class AdminApi {
   private final SiteRepo sites;
   private final ConsentRepo consentRepo;
   private final SeoulDataService seoul;
+  private final SettlementService settlement;
+  private final EndDetector detector;
+  private final kr.encore.alley.common.OpsMetrics ops;
+  private final AreaService area;
+  private final StationRepo stationRepo;
 
   public AdminApi(EventService events, SeatService seats, AdminUserRepo admins, EventRepo eventRepo,
       StoreRepo stores, StoreDayRepo days, MerchantLinkRepo links, ActionLogRepo actionLogs,
       ActivityRepo acts, TripRepo trips, HoldRepo holds, StationStatRepo stats, SiteRepo sites,
-      ConsentRepo consentRepo, SeoulDataService seoul) {
+      ConsentRepo consentRepo, SeoulDataService seoul, SettlementService settlement, EndDetector detector,
+      kr.encore.alley.common.OpsMetrics ops, AreaService area, StationRepo stationRepo) {
+    this.settlement = settlement;
+    this.detector = detector;
+    this.ops = ops;
+    this.area = area;
+    this.stationRepo = stationRepo;
     this.events = events;
     this.seats = seats;
     this.admins = admins;
@@ -249,6 +260,132 @@ public class AdminApi {
     String who = auth(auth);
     LocalDateTime origin = req.originAt() == null ? null : LocalDateTime.parse(req.originAt());
     return CitizenApi.status(events.simulation(eventId, req.action(), origin, req.speed(), who));
+  }
+
+  public record ScheduleReq(String mode, String startAt, String endAt) {}
+
+  /** 행사 방식(실시간·시연)과 시작·종료 시각. 방식을 바꾸면 이 행사의 자리·대기 기록이 비워진다. */
+  @PutMapping("/events/{eventId}/schedule")
+  public Map<String, Object> schedule(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId, @RequestBody ScheduleReq req) {
+    String who = auth(auth);
+    LocalDateTime start, end;
+    try {
+      start = LocalDateTime.parse(req.startAt());
+      end = LocalDateTime.parse(req.endAt());
+    } catch (Exception ex) {
+      throw ApiException.bad("BAD_SCHEDULE", "시작·종료 시각을 다시 골라 주세요");
+    }
+    Event e = events.schedule(eventId, req.mode(), start, end, who);
+    detector.clear(e.id);
+    return CitizenApi.status(e);
+  }
+
+  public record ToggleReq(Boolean on) {}
+
+  /** 분산 혜택 효과 비교 켜기/끄기: 켜면 기기의 절반은 혜택을 보지 않는다. */
+  @PutMapping("/events/{eventId}/perk-test")
+  public Map<String, Object> perkTest(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId, @RequestBody ToggleReq req) {
+    String who = auth(auth);
+    return CitizenApi.status(events.perkTest(eventId, Boolean.TRUE.equals(req.on()), who));
+  }
+
+  /**
+   * 분산 혜택 효과: 혜택을 본 묶음과 안 본 묶음의 자리 맡기·방문 중 1~2정거장 가게 비율.
+   * 기기 번호로 반씩 나눴으므로 두 묶음의 차이가 혜택의 효과다(효과 비교를 켠 동안 맡은 자리만 의미가 있다).
+   */
+  @GetMapping("/events/{eventId}/experiment")
+  public Map<String, Object> experiment(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
+    auth(auth);
+    Event e = events.get(eventId);
+    Map<Long, String> names = new HashMap<>();
+    stationRepo.findAll().forEach(st -> names.put(st.id, st.name));
+    var near = area.near(area.venueStation(e), e.venueLat, e.venueLng);
+    Map<Long, Integer> hopCache = new HashMap<>();
+    long[][] g = new long[2][4]; // [보임, 안 보임] × [자리, 그중 1~2정거장, 방문, 그중 1~2정거장]
+    for (Hold h : holds.findByEventId(e.id)) {
+      int hop = hopCache.computeIfAbsent(h.storeId, id -> stores.findById(id).map(s -> AreaService.hopOf(s, near, names)).orElse(-1));
+      if (hop < 0) continue; // 집 가는 길 가게는 행사장 앞 쏠림과 관계없다
+      long[] r = g[AreaService.perkHidden(e, h.deviceId) ? 1 : 0];
+      r[0]++;
+      if (hop >= 1) r[1]++;
+      if ("visited".equals(h.status)) {
+        r[2]++;
+        if (hop >= 1) r[3]++;
+      }
+    }
+    List<Map<String, Object>> groups = new ArrayList<>();
+    String[] label = {"혜택 보임", "혜택 안 보임"};
+    for (int i = 0; i < 2; i++) {
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("group", label[i]);
+      row.put("holds", g[i][0]);
+      row.put("farHolds", g[i][1]);
+      row.put("farHoldRate", pct(g[i][1], g[i][0]));
+      row.put("visits", g[i][2]);
+      row.put("farVisits", g[i][3]);
+      row.put("farVisitRate", pct(g[i][3], g[i][2]));
+      groups.add(row);
+    }
+    return Map.of("on", e.perkTest, "groups", groups,
+        "note", e.perkTest ? "기기 번호로 반씩 나눠 절반만 혜택을 봐요. 두 줄의 1~2정거장 비율 차이가 혜택의 효과예요"
+            : "지금은 효과 비교가 꺼져 있어 모든 손님이 혜택을 봐요");
+  }
+
+  static Integer pct(long a, long b) {
+    return b == 0 ? null : (int) Math.round(a * 100.0 / b);
+  }
+
+  /** 정산: 가게별 방문 확인 팀, 수수료(1팀 1,000원, 시범 운영 무료), 자치구에 청구할 분산 혜택 보전액. */
+  @GetMapping("/events/{eventId}/settlement")
+  public Map<String, Object> settlement(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
+    auth(auth);
+    Event e = events.get(eventId);
+    List<SettlementService.Line> lines = settlement.event(e);
+    Map<String, Object> total = Map.of("visits", lines.stream().mapToLong(SettlementService.Line::visits).sum(),
+        "fee", lines.stream().mapToInt(SettlementService.Line::fee).sum(),
+        "charged", lines.stream().mapToInt(SettlementService.Line::charged).sum(),
+        "perkRefund", lines.stream().mapToInt(SettlementService.Line::perkRefund).sum());
+    return Map.of("pilotFree", settlement.pilotFree(), "feePerTeam", SettlementService.FEE_PER_TEAM, "perkPerTeam", SettlementService.PERK_PER_TEAM,
+        "lines", lines, "total", total, "howToPay", SettlementService.HOW_TO_PAY);
+  }
+
+  @GetMapping("/events/{eventId}/settlement.csv")
+  public ResponseEntity<String> settlementCsv(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
+    auth(auth);
+    Event e = events.get(eventId);
+    StringBuilder sb = new StringBuilder("﻿가게,방문 확인(팀),수수료(원),청구액(원),분산 혜택(팀),혜택 보전액(원)\n");
+    for (SettlementService.Line l : settlement.event(e))
+      sb.append(l.store()).append(',').append(l.visits()).append(',').append(l.fee()).append(',').append(l.charged()).append(',')
+          .append(l.perkTeams()).append(',').append(l.perkRefund()).append('\n');
+    if (settlement.pilotFree()) sb.append("\n시범 운영 기간이라 수수료는 청구하지 않아요\n");
+    return ResponseEntity.ok()
+        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"encore-settlement-" + eventId + ".csv\"")
+        .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
+        .body(sb.toString());
+  }
+
+  /** 운영 상태: 최근 60분 요청·오류·느린 API */
+  @GetMapping("/ops")
+  public Map<String, Object> ops(@RequestHeader(value = "Authorization", required = false) String auth) {
+    auth(auth);
+    return ops.snapshot();
+  }
+
+  /** 종료 감지 검증: 예정 종료, 실제 종료, 도시데이터로 감지한 시각과 모은 값 */
+  @GetMapping("/events/{eventId}/end-check")
+  public Map<String, Object> endCheck(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
+    auth(auth);
+    Event e = events.get(eventId);
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("mode", e.mode);
+    m.put("scheduledEnd", EventService.hhmm(e, e.scheduledEnd));
+    m.put("endedAt", EventService.hhmm(e, e.endedAt));
+    m.put("endSource", e.endSource);
+    m.put("detectedAt", EventService.hhmm(e, e.detectedAt));
+    m.put("diffMin", e.detectedAt == null || e.scheduledEnd == null ? null : Duration.between(e.scheduledEnd, e.detectedAt).toMinutes());
+    m.put("readings", detector.readings(e.id).stream()
+        .map(r -> Map.of("at", EventService.hhmm(e, r.at()), "people", r.people(), "boardings10", r.boardings10())).toList());
+    return m;
   }
 
   /** A10 달빛야장 후보 (F-A08). */

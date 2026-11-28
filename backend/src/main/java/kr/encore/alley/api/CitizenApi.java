@@ -149,6 +149,13 @@ public class CitizenApi {
     m.put("now", now.truncatedTo(ChronoUnit.SECONDS).toString());
     m.put("nowText", EventService.hhmm(e, now));
     m.put("scheduledEnd", EventService.hhmm(e, e.scheduledEnd));
+    m.put("scheduledStart", EventService.hhmm(e, e.scheduledStart));
+    // 행정 화면의 시간 입력칸용(초 없이)
+    m.put("startAt", e.scheduledStart == null ? null : e.scheduledStart.truncatedTo(ChronoUnit.MINUTES).toString());
+    m.put("endAt", e.scheduledEnd == null ? null : e.scheduledEnd.truncatedTo(ChronoUnit.MINUTES).toString());
+    m.put("started", e.scheduledStart == null || !now.isBefore(e.scheduledStart));
+    m.put("detectedAt", EventService.hhmm(e, e.detectedAt));
+    m.put("perkTest", e.perkTest);
     m.put("ended", e.endedAt != null);
     m.put("endedAt", EventService.hhmm(e, e.endedAt));
     m.put("endSource", e.endSource);
@@ -455,7 +462,7 @@ public class CitizenApi {
         int limit = dest.map(st -> recs.stayUntil(e, s, st)).orElse(s.lastOrderMin);
         // 행사장 앞 역에서 타는 가게만(1~2정거장 가게는 그 역에서 타서 행사장 앞 줄을 안 선다)
         if (hop == 0) m.put("waitTip", AreaService.waitTip(e, now, s.walkMin, limit));
-        m.put("perk", AreaService.spreadPerk(e, now, hop));
+        m.put("perk", AreaService.spreadPerk(e, now, hop, dev));
       }
       out.add(m);
     }
@@ -544,7 +551,7 @@ public class CitizenApi {
     if (hop >= 0) {
       int limit = trip.map(st -> recs.stayUntil(e, s, st)).orElse(s.lastOrderMin);
       if (hop == 0) m.put("waitTip", AreaService.waitTip(e, now, s.walkMin, limit));
-      m.put("perk", AreaService.spreadPerk(e, now, hop));
+      m.put("perk", AreaService.spreadPerk(e, now, hop, dev));
     }
     m.put("holdMinutes", SeatService.holdMinutes(e, s));
     m.put("walkFromVenue", SeatService.walkFromVenue(e, s));
@@ -602,7 +609,7 @@ public class CitizenApi {
     Event e = events.get(eventId);
     Hold h = seats.createHold(e, device(dev), req.storeId(), req.partySize() == null ? 2 : req.partySize(), Boolean.TRUE.equals(req.replace()));
     // 맡는 순간의 분산 혜택을 자리에 적어 둔다(나중에 행사장이 한산해져도 약속한 혜택은 그대로)
-    h.perk = stores.findById(h.storeId).map(s -> AreaService.spreadPerk(e, EventService.now(e), hopFor(e, s))).orElse(null);
+    h.perk = stores.findById(h.storeId).map(s -> AreaService.spreadPerk(e, EventService.now(e), hopFor(e, s), device(dev))).orElse(null);
     if (h.perk != null) holds.save(h);
     return holdDto(e, h);
   }

@@ -18,5 +18,7 @@ public class PushSub {
   /** 알림 차례(R-05): 0, 1, 2 → 종료 뒤 0, 10, 20분 */
   public int wave;
   public boolean endNotified;
+  /** 사장님 알림 구독이면 가게 id(eventId는 비어 있음). 손님이 자리를 맡거나 줄을 서면 알린다. */
+  public Long storeId;
   public Instant createdAt;
 }

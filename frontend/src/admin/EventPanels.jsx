@@ -1,0 +1,185 @@
+import { useEffect, useState } from 'react'
+import { admin, usePoll } from '../api.js'
+
+// 행정 대시보드의 행사 운영 패널들: 행사 시간, 분산 혜택 효과 비교, 정산, 운영 상태, 종료 감지 검증
+
+const pad = (n) => String(n).padStart(2, '0')
+/** datetime-local 입력칸 값(초 없이, 이 PC 시각) */
+const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+const won = (n) => `${Number(n ?? 0).toLocaleString('ko-KR')}원`
+const inputStyle = { height: 40, border: 0, borderRadius: 6, padding: '0 10px', color: 'var(--ink)' }
+
+/** 행사 방식(실시간·시연)과 시작·종료 시각. 실시간 행사는 종료 시각이 되면 저절로 끝난다. */
+export function SchedulePanel({ id, st, onSaved }) {
+  const [mode, setMode] = useState('simulation')
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  // 행사를 바꾸거나 저장한 값이 바뀌었을 때만 입력칸을 다시 채운다(3초마다 오는 상태로 쓰던 값을 덮지 않게)
+  useEffect(() => {
+    if (!st) return
+    setMode(st.mode ?? 'simulation')
+    setStart(st.startAt ?? '')
+    setEnd(st.endAt ?? '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, st?.mode, st?.startAt, st?.endAt])
+
+  function fromNow(min) {
+    const now = new Date()
+    setStart(local(now))
+    setEnd(local(new Date(now.getTime() + min * 60000)))
+  }
+
+  async function save() {
+    setMsg(null)
+    if (!start || !end) return setMsg('시작·종료 시각을 골라 주세요')
+    if (mode !== st?.mode && !window.confirm('방식을 바꾸면 이 행사의 자리 맡기·방문·대기 기록이 지워져요. 바꿀까요?')) return
+    setBusy(true)
+    try {
+      onSaved(await admin.put(`/events/${id}/schedule`, { mode, startAt: start, endAt: end }))
+      setMsg('저장했어요')
+    } catch (e) {
+      setMsg(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const liveState = st?.mode !== 'live' ? null : st.ended ? `${st.endedAt}에 끝났어요` : st.started ? `진행 중, ${st.scheduledEnd}에 끝나요` : `${st.scheduledStart}에 시작해요`
+  return (
+    <section className="simpanel" aria-label="행사 시간">
+      <div className="lbl">방식
+        <div className="seg" role="group" aria-label="방식">
+          <button aria-pressed={mode === 'live'} onClick={() => setMode('live')}>실시간</button>
+          <button aria-pressed={mode === 'simulation'} onClick={() => setMode('simulation')} style={{ whiteSpace: 'nowrap' }}>시연(배속)</button>
+        </div>
+      </div>
+      <label>시작<input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} style={inputStyle} /></label>
+      <label>종료<input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} style={inputStyle} /></label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn-line" onClick={() => fromNow(60)}>지금부터 1시간</button>
+        <button className="btn small" onClick={save} disabled={busy}>{busy ? '저장 중' : '시간 저장'}</button>
+      </div>
+      <p className="small" style={{ flexBasis: '100%', color: 'var(--navy-sub)', fontSize: 12 }}>
+        {liveState ? `실시간 행사: ${liveState}. ` : ''}
+        실시간은 실제 시각으로 돌고 종료 시각이 되면 저절로 끝나요(더 일찍 끝나면 "지금 행사 끝남"을 눌러요). 시연은 종료 30분 전부터 배속으로 다시 틀어요.
+      </p>
+      {msg && <p className="small" style={{ flexBasis: '100%', color: 'var(--apricot)' }} role="status">{msg}</p>}
+    </section>
+  )
+}
+
+/** 분산 혜택 효과 비교: 켜면 기기의 절반만 혜택을 보고, 두 묶음의 1~2정거장 비율을 견준다. */
+export function ExperimentCard({ id, st, onSaved }) {
+  const [x, error] = usePoll(() => (id ? admin.get(`/events/${id}/experiment`) : Promise.resolve(null)), 5000, [id])
+  async function toggle() {
+    const on = !st?.perkTest
+    if (on && !window.confirm('효과 비교를 켜면 손님의 절반은 분산 혜택을 보지 않아요. 켤까요?')) return
+    onSaved(await admin.put(`/events/${id}/perk-test`, { on }))
+  }
+  const rate = (v) => (v == null ? '-' : `${v}%`)
+  return (
+    <section className="stack">
+      <div className="row"><h2 style={{ fontSize: 18 }}>분산 혜택 효과 비교</h2>
+        <button className="btn ghost small" onClick={toggle}>{st?.perkTest ? '비교 끄기' : '비교 켜기'}</button></div>
+      <p className="small sub">{x?.note ?? (error ? error.message : '')}</p>
+      <div className="tablewrap"><table>
+        <thead><tr><th>묶음</th><th className="num">자리 맡기</th><th className="num">1~2정거장</th><th className="num">방문 확인</th><th className="num">1~2정거장</th></tr></thead>
+        <tbody>{x?.groups.map((g) => (
+          <tr key={g.group}><td style={{ fontWeight: 700 }}>{g.group}</td><td className="num">{g.holds}</td><td className="num">{rate(g.farHoldRate)}</td>
+            <td className="num">{g.visits}</td><td className="num">{rate(g.farVisitRate)}</td></tr>
+        ))}</tbody>
+      </table></div>
+    </section>
+  )
+}
+
+/** 정산: 가게별 방문 확인 팀과 수수료, 자치구에 청구할 분산 혜택 보전액 */
+export function SettlementCard({ id }) {
+  const [s, error] = usePoll(() => (id ? admin.get(`/events/${id}/settlement`) : Promise.resolve(null)), 10000, [id])
+  async function download() {
+    const blob = await admin.csv(`/events/${id}/settlement.csv`)
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `앵콜골목-정산-${id}.csv`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+  return (
+    <section className="stack">
+      <div className="row"><h2 style={{ fontSize: 18 }}>정산</h2><button className="btn ghost small" onClick={download}>정산표 받기</button></div>
+      <p className="small sub">
+        방문 확인 1팀당 {won(s?.feePerTeam)}{s?.pilotFree ? '(시범 운영 기간은 청구하지 않아요)' : ''}. 분산 혜택은 1팀 평균 {won(s?.perkPerTeam)}을 자치구에 청구해요.
+        {error ? ` ${error.message}` : ''}
+      </p>
+      <div className="tablewrap"><table>
+        <thead><tr><th>가게</th><th className="num">방문 확인</th><th className="num">수수료</th><th className="num">청구액</th><th className="num">혜택 보전</th></tr></thead>
+        <tbody>
+          {s?.lines.length === 0 && <tr><td colSpan={5} className="sub">아직 방문이 확인된 가게가 없어요</td></tr>}
+          {s?.lines.map((l) => (
+            <tr key={l.storeId}><td style={{ fontWeight: 700 }}>{l.store}</td><td className="num">{l.visits}팀</td><td className="num">{won(l.fee)}</td>
+              <td className="num">{won(l.charged)}</td><td className="num">{won(l.perkRefund)}</td></tr>
+          ))}
+          {s?.lines.length > 0 && (
+            <tr><td style={{ fontWeight: 700 }}>합계</td><td className="num">{s.total.visits}팀</td><td className="num">{won(s.total.fee)}</td>
+              <td className="num">{won(s.total.charged)}</td><td className="num">{won(s.total.perkRefund)}</td></tr>
+          )}
+        </tbody>
+      </table></div>
+      {s?.howToPay && <p className="small sub">{s.howToPay}</p>}
+    </section>
+  )
+}
+
+/** 운영 상태: 최근 60분 요청·오류·느린 API. 오류가 몰리면 맨 위에 경고 */
+export function OpsCard() {
+  const [o, error] = usePoll(() => admin.get('/ops'), 15000)
+  return (
+    <section className="stack">
+      <h2 style={{ fontSize: 18 }}>운영 상태 (최근 60분)</h2>
+      {o?.alert && <p role="alert" style={{ color: 'var(--apricot)', fontWeight: 700 }}>{o.alert}</p>}
+      {error && <p className="small sub">{error.message}</p>}
+      {o && (
+        <p className="small">요청 {o.requests}건, 평균 {o.avgMs}ms, 느린 응답(1초 넘게) {o.slow}건, 서버 오류 {o.serverErrors}건, 서버가 켜진 지 {o.upMinutes}분</p>
+      )}
+      {o?.slowRoutes.length > 0 && (
+        <div className="tablewrap"><table>
+          <thead><tr><th>API</th><th className="num">요청</th><th className="num">평균</th><th className="num">최대</th><th className="num">오류</th></tr></thead>
+          <tbody>{o.slowRoutes.map((r) => (
+            <tr key={r.route}><td className="small">{r.route}</td><td className="num">{r.count}</td><td className="num">{r.avgMs}ms</td><td className="num">{r.maxMs}ms</td><td className="num">{r.errors}</td></tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      {o?.recentErrors.length > 0 && (
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          {o.recentErrors.map((e, i) => <li key={i}>{e.at} {e.route} {e.status} {e.message}</li>)}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** 종료 감지 검증(실시간 행사): 예정 종료와 도시데이터로 감지한 시각을 견준다 */
+export function EndCheckCard({ id }) {
+  const [c] = usePoll(() => (id ? admin.get(`/events/${id}/end-check`) : Promise.resolve(null)), 30000, [id])
+  if (!c || c.mode !== 'live') return null
+  const last = c.readings.slice(-6)
+  return (
+    <section className="stack">
+      <h2 style={{ fontSize: 18 }}>종료 감지 검증</h2>
+      <p className="small">
+        예정 종료 {c.scheduledEnd ?? '-'}, 실제 종료 {c.endedAt ?? '아직'}, 도시데이터 감지 {c.detectedAt ?? '아직'}
+        {c.diffMin != null ? ` (예정보다 ${c.diffMin >= 0 ? `${c.diffMin}분 늦게` : `${-c.diffMin}분 일찍`})` : ''}
+      </p>
+      <p className="small sub">예정 종료 1시간 전부터 5분마다 행사장 인구와 주변 역 10분 승차를 모아요. 승차가 앞선 30분 평균의 2배를 넘고 인구가 최고치의 90% 아래로 내려온 첫 시각을 감지 시각으로 남겨요. 감지만 하고 종료는 하지 않아요.</p>
+      {last.length > 0 && (
+        <div className="tablewrap"><table>
+          <thead><tr><th>시각</th><th className="num">행사장 인구</th><th className="num">10분 승차</th></tr></thead>
+          <tbody>{last.map((r) => <tr key={r.at}><td>{r.at}</td><td className="num">{r.people.toLocaleString('ko-KR')}</td><td className="num">{r.boardings10}</td></tr>)}</tbody>
+        </table></div>
+      )}
+    </section>
+  )
+}

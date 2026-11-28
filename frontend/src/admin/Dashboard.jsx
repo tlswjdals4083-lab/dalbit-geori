@@ -4,8 +4,10 @@ import { admin, usePoll } from '../api.js'
 import { useEvent } from '../event.jsx'
 import AdminLayout from './AdminLayout.jsx'
 import { clock } from '../citizen/parts.jsx'
+import { EndCheckCard, ExperimentCard, OpsCard, SchedulePanel, SettlementCard } from './EventPanels.jsx'
 
 const REPLY = { accept: '받음', decline: '쉼' }
+const END_SOURCE = { manual: '직접 표시', schedule: '예정 시각', scenario: '시연 시나리오' }
 
 // A1 행사 대시보드 (F-A01~F-A07, F-A13)
 export default function Dashboard() {
@@ -60,10 +62,23 @@ export default function Dashboard() {
             </select>
           )}
           <h1 style={{ fontSize: 28 }}>{st?.name}</h1>
-          <p className="sub">{st?.venue}, 종료 {st?.ended ? `${st.endedAt} (${st.endSource === 'manual' ? '직접 표시' : '자동 감지'})` : `${st?.scheduledEnd} 예정`}</p>
+          <p className="sub">{st?.venue}, {st?.mode === 'live' ? '실시간' : '시연'}, 종료 {st?.ended ? `${st.endedAt} (${END_SOURCE[st.endSource] ?? '자동'})` : `${st?.scheduledEnd} 예정`}</p>
         </div>
         <button className="btn ghost small" onClick={report}>보고서 받기</button>
       </div>
+
+      {id && <SchedulePanel id={id} st={st} onSaved={(status) => setSum({ ...sum, status })} />}
+
+      {st?.mode === 'live' && (
+        <section className="simpanel" aria-label="실시간 행사">
+          <div className="lbl" style={{ minWidth: 150 }}>
+            지금 시각
+            <span className="sign" style={{ fontSize: 28, color: '#fff' }}>{clock(st.nowText)}</span>
+          </div>
+          <button className="btn-line warn" disabled={st.ended || !st.started} onClick={endNow}>{st.ended ? '행사 끝남' : !st.started ? '시작 전' : '지금 행사 끝남으로 표시'}</button>
+          {msg && <p className="small" style={{ color: 'var(--apricot)' }} role="alert">{msg}</p>}
+        </section>
+      )}
 
       {st?.mode === 'simulation' && (
         <section className="simpanel" aria-label="시연 조작">
@@ -154,6 +169,17 @@ export default function Dashboard() {
           </div>
           <p className="small sub">생활인구 비교 차트는 서울 생활인구 자료가 올라오면(행사 며칠 뒤) 채워져요.</p>
         </section>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, marginTop: 24 }}>
+        <div style={{ flex: '1 1 420px', minWidth: 0 }} className="stack">
+          <ExperimentCard id={id} st={st} onSaved={(status) => setSum({ ...sum, status })} />
+          <SettlementCard id={id} />
+        </div>
+        <div style={{ flex: '1 1 420px', minWidth: 0 }} className="stack">
+          <EndCheckCard id={id} />
+          <OpsCard />
+        </div>
       </div>
     </AdminLayout>
   )

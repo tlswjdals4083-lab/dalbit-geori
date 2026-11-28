@@ -151,6 +151,11 @@ public class PushService {
     subs.findFirstByEventIdAndDeviceId(eventId, deviceId).ifPresent(s -> send(s, title, body, url));
   }
 
+  /** 사장님 알림: 그 가게를 구독한 모든 브라우저(사장님·직원 휴대폰)에 보낸다. 누르면 사장님 화면(/owner)이 열린다. */
+  public void notifyStore(Long storeId, String title, String body) {
+    for (PushSub s : subs.findByStoreId(storeId)) send(s, title, body, "/owner");
+  }
+
   /** 시연 "처음으로": 종료 알림을 다시 보낼 수 있게 되돌린다. */
   public void resetEvent(Long eventId) {
     for (PushSub s : subs.findByEventId(eventId)) s.endNotified = false;

@@ -46,6 +46,9 @@ h1, h2, p { margin: 0; }
 .btn.dark { background: var(--ink); }
 .btn.small { height: 40px; font-size: 14px; width: auto; padding: 0 16px; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--tarp); text-decoration: underline; cursor: pointer; font-size: 14px; }
+/* 링크 여러 개: 글자는 꺾지 않고, 폭이 모자라면 링크째 다음 줄로 */
+.linkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.linkrow .linkbtn { white-space: nowrap; }
 .foot { padding: 14px 24px 26px; display: flex; flex-direction: column; gap: 10px; }
 
 .check { display: flex; gap: 12px; align-items: center; font-size: 15px; font-weight: 600; }

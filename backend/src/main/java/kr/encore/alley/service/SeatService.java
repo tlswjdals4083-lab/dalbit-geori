@@ -20,6 +20,8 @@ public class SeatService {
   /** 행사가 끝난 뒤 미리 맡은 손님이 "출발할게요"를 눌러야 하는 시간(분) */
   public static final int CONFIRM_MIN = 5;
   public static final int HOLD_MAX = 30;
+  /** 맡아 두고 시간 안에 오지 않은 자리가 이만큼이면 그 행사에서는 더 맡지 못한다(테이블을 묶어 두는 남용 방지) */
+  public static final int NO_SHOW_LIMIT = 2;
 
   /** 행사장에서 이 가게까지 걷는 시간(분): 직선 거리에 골목 굽이 1.3배, 분당 67m */
   public static int walkFromVenue(Event e, Store s) {
@@ -136,6 +138,8 @@ public class SeatService {
     boolean pre = e.endedAt == null;
     if (pre && holds.existsByEventIdAndDeviceIdAndPreHoldTrueAndStatus(e.id, device, "expired"))
       throw ApiException.conflict("PREHOLD_BLOCKED", "출발 확인을 안 한 적이 있어서 오늘은 미리 맡을 수 없어요. 행사가 끝나면 맡아 주세요");
+    if (holds.countByEventIdAndDeviceIdAndStatus(e.id, device, "expired") >= NO_SHOW_LIMIT)
+      throw ApiException.conflict("HOLD_BLOCKED", "맡아 두고 오지 않은 자리가 " + NO_SHOW_LIMIT + "번 있어서 오늘은 자리를 맡을 수 없어요. 줄 서기는 할 수 있어요");
     if (partySize < 1 || partySize > 8) throw ApiException.bad("BAD_PARTY_SIZE", "인원은 1~8명이에요");
     Store s = store(storeId);
     StoreDay d = days.lock(e.id, storeId).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "오늘 참여하지 않는 가게예요"));
@@ -168,6 +172,8 @@ public class SeatService {
     holds.save(h);
     leaveOtherQueues(e, device);
     act(e, now, pre ? "prehold" : "hold", storeId, device);
+    push.notifyStore(storeId, "자리 맡은 손님 " + partySize + "명",
+        pre ? "행사가 끝나면 출발해요" : holdMinutes(e, s) + "분 안에 도착해요");
     return h;
   }
 
@@ -228,6 +234,7 @@ public class SeatService {
     q.createdAt = now;
     queue.save(q);
     act(e, now, "queue", storeId, device);
+    push.notifyStore(storeId, "줄 선 손님 " + partySize + "명", "지금 " + waitingCount(e, storeId) + "팀이 기다려요. 자리가 나면 앱이 차례대로 불러요");
     return q;
   }
 
@@ -253,6 +260,7 @@ public class SeatService {
     h.expiresAt = pre ? now.plusDays(1) : now.plusMinutes(holdMinutes(e, store(q.storeId)));
     holds.save(h);
     act(e, now, "hold", q.storeId, device);
+    push.notifyStore(q.storeId, "줄 선 손님이 자리를 맡았어요", q.partySize + "명, " + (pre ? "행사가 끝나면 출발해요" : holdMinutes(e, store(q.storeId)) + "분 안에 도착해요"));
     return h;
   }
 

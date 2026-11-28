@@ -89,6 +89,7 @@ export const admin = {
   get: (p) => request('GET', '/admin' + p, undefined, adminHeaders()),
   post: (p, b = {}) => request('POST', '/admin' + p, b, adminHeaders()),
   patch: (p, b = {}) => request('PATCH', '/admin' + p, b, adminHeaders()),
+  put: (p, b = {}) => request('PUT', '/admin' + p, b, adminHeaders()),
   csv: async (p) => {
     const res = await fetch('/api/v1/admin' + p, { headers: adminHeaders() })
     return res.blob()

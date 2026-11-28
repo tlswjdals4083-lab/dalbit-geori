@@ -34,6 +34,10 @@ public final class Repos {
     List<PushSub> findByEventId(Long eventId);
 
     void deleteByDeviceId(String deviceId);
+
+    List<PushSub> findByStoreId(Long storeId);
+
+    Optional<PushSub> findFirstByStoreIdAndEndpoint(Long storeId, String endpoint);
   }
 
   public interface StoreRepo extends JpaRepository<Store, Long> {
@@ -75,6 +79,12 @@ public final class Repos {
         Long eventId, Long storeId, String status, LocalDateTime now);
 
     boolean existsByEventIdAndDeviceIdAndPreHoldTrueAndStatus(Long eventId, String deviceId, String status);
+
+    long countByEventIdAndDeviceIdAndStatus(Long eventId, String deviceId, String status);
+
+    List<Hold> findByEventIdAndStatus(Long eventId, String status);
+
+    List<Hold> findByEventId(Long eventId);
 
     List<Hold> findByEventIdAndStatusAndPreHoldTrueAndConfirmByIsNullAndDepartedAtIsNull(Long eventId, String status);
 

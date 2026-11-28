@@ -213,6 +213,9 @@ public class SeoulDataService {
       out.put("time", str(pp.get("PPLTN_TIME")));
       out.put("pplMin", str(pp.get("AREA_PPLTN_MIN")));
       out.put("pplMax", str(pp.get("AREA_PPLTN_MAX")));
+      // 장소 주변 지하철역의 최근 10분 승차(종료 감지에 쓴다)
+      Map<String, Object> sub = d.get("LIVE_SUB_PPLTN") instanceof Map<?, ?> sm ? (Map<String, Object>) sm : first(d.get("LIVE_SUB_PPLTN"));
+      out.put("sub10On", str(sub.get("SUB_10WTHN_GTON_PPLTN_MAX")));
       Map<String, Object> w = first(d.get("WEATHER_STTS"));
       out.put("temp", str(w.get("TEMP")));
       out.put("rainMsg", str(w.get("PCP_MSG")));

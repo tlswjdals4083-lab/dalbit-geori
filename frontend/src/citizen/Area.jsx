@@ -62,7 +62,7 @@ export function AreaMap({ center, venueName, area, me, height = 210 }) {
               <Circle key={s.name} center={[s.lat, s.lng]} radius={s.hop === 0 ? 420 : 300}
                 pathOptions={{ color: c.color, weight: 1.5, fillColor: c.color, fillOpacity: s.rank >= 3 ? 0.34 : 0.2 }}>
                 <Tooltip direction="center" className="congtip">
-                  <b>{s.name}</b> {hopLabel(s.hop)}{s.level ? `, ${s.level}` : ''}{s.stores ? `, 가게 ${s.stores}곳` : ''}
+                  <b>{s.name}</b> {hopLabel(s.hop)}{s.level ? `, ${s.level}` : ''}{s.waitMin > 0 ? `, 역 대기 약 ${s.waitMin}분` : ''}{s.stores ? `, 가게 ${s.stores}곳` : ''}
                 </Tooltip>
               </Circle>
             )
