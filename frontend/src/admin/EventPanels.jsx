@@ -21,7 +21,8 @@ export function SchedulePanel({ id, st, onSaved }) {
   useEffect(() => {
     if (!st) return
     setMode(st.mode ?? 'simulation')
-    setStart(st.startAt ?? '')
+    // 시작을 정한 적 없는 행사(처음부터 있던 시연 행사)는 종료 2시간 30분 전으로 채워 둔다
+    setStart(st.startAt ?? (st.endAt ? local(new Date(new Date(st.endAt).getTime() - 150 * 60000)) : ''))
     setEnd(st.endAt ?? '')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, st?.mode, st?.startAt, st?.endAt])
