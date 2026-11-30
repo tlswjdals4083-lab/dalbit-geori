@@ -17,3 +17,4 @@ frontend/dist/
 벤치마킹_캐치테이블/
 *.pem
 *.log
+/tools/
