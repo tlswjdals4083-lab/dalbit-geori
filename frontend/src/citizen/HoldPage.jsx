@@ -120,7 +120,7 @@ export default function HoldPage() {
               <>
                 <RouteMap route={homeRoute} start={null} store={geo} height={200} />
                 <div className="routesum">
-                  <b>{homeRoute.board.name}역까지 걸어서 {homeRoute.legs.find((l) => !l.toStore)?.min ?? homeRoute.legs[1]?.min}분</b>
+                  <b>{(homeRoute.midway ?? homeRoute.board).name}역까지 걸어서 {homeRoute.legs.find((l) => !l.toStore)?.min ?? homeRoute.legs[1]?.min}분</b>
                   <span>{homeRoute.dest?.name}역 방향 막차 {clock(trip.lastTrain)}{trip.lastTrainEstimated ? ' (어림)' : ''}</span>
                 </div>
               </>

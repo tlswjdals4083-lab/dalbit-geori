@@ -16,7 +16,7 @@ export function useTrip(ev) {
 export function useStoreGeo(ev, storeId) {
   const [geo, setGeo] = useState(null)
   useEffect(() => {
-    if (ev && storeId) citizen.get(`/events/${ev.eventId}/stores/${storeId}`).then((s) => setGeo({ name: s.name, lat: s.lat, lng: s.lng, station: s.station }), () => setGeo(null))
+    if (ev && storeId) citizen.get(`/events/${ev.eventId}/stores/${storeId}`).then((s) => setGeo({ name: s.name, lat: s.lat, lng: s.lng, station: s.station, midway: s.midway }), () => setGeo(null))
   }, [ev?.eventId, storeId]) // eslint-disable-line react-hooks/exhaustive-deps
   return geo
 }
@@ -54,6 +54,7 @@ export function useMyPosition(fallback) {
  * 가는 길 구간. 고른 동선(추천: 덜 붐비는 역까지 걸어서, 가장 빠른: 가장 가까운 역)에 맞춰
  * 행사장 근처 가게: 출발 → 가게 → 타는 역 → 내리는 역
  * 내리는 역 근처 가게: 출발 → 타는 역 → 내리는 역 → 가게
+ * 집 가는 길 중간 역 가게: 출발 → 타는 역 → 중간 역 → 가게 → 중간 역 → 내리는 역
  */
 export function buildRoute({ start, store, ev, trip }) {
   if (!start || !store) return { legs: [], toStoreMin: null }
@@ -65,6 +66,17 @@ export function buildRoute({ start, store, ev, trip }) {
   const board = trip.board ?? (trip.routeKind === 'fastest' ? ev.originStation : ev.calmBoard)
   const dest = { ...trip.destination }
   const nearHome = store.station?.name === dest.name
+  if (store.midway && store.station && !nearHome) {
+    const mid = store.station
+    const legs = [
+      { mode: 'walk', from: start, to: board, min: walkMin(meters(start, board)), toStore: true },
+      { mode: 'subway', from: board, to: mid, color: dest.lineColor, toStore: true },
+      { mode: 'walk', from: mid, to: s, min: walkMin(meters(mid, s)), toStore: true },
+      { mode: 'walk', from: s, to: mid, min: walkMin(meters(s, mid)), toStore: false },
+      { mode: 'subway', from: mid, to: dest, color: dest.lineColor, toStore: false },
+    ]
+    return { legs, toStoreMin: null, board, dest, nearHome: false, midway: mid }
+  }
   const legs = nearHome
     ? [
         { mode: 'walk', from: start, to: board, min: walkMin(meters(start, board)), toStore: true },
@@ -212,7 +224,9 @@ export function RouteSummary({ route, start }) {
         <b>{start?.label}에서 걸어서 {route.toStoreMin}분</b>
       )}
       {route.nearHome && <b>{route.board?.name}역에서 타고 {route.dest?.name}역에서 내려 걸어서 {route.legs[2].min}분</b>}
-      {kind && !route.nearHome && <span>나올 때 {kind}, 역까지 걸어서 {route.legs[1].min}분</span>}
+      {route.midway && <b>{route.board?.name}역에서 타고 가다 {route.midway.name}역에서 내려 걸어서 {route.legs[2].min}분</b>}
+      {route.midway && <span>다 드시고 {route.midway.name}역에서 다시 타면 지하철 기본요금이 한 번 더 들어요</span>}
+      {kind && !route.nearHome && !route.midway && <span>나올 때 {kind}, 역까지 걸어서 {route.legs[1].min}분</span>}
       {start && !start.live && <span className="sub">위치 권한이 없어 행사장 기준이에요</span>}
       {subway?.segments && (
         <span>지하철 {subway.segments.map((s) => s.line).join(' → ')}, {subway.stops}정거장{subway.transfers ? `, ${subway.segments.slice(1).map((s) => s.stations[0]).join('·')}에서 환승` : ''}</span>

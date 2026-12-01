@@ -61,9 +61,10 @@ function EventHome() {
   const open = dealOnly ? all.filter((s) => s.benefit) : all
   const closed = list?.filter((s) => s.status === 'closed') ?? []
   const near = open.filter((s) => !s.nearHome)
-  // 집 가는 길 가게를 역별로(가는 순서: 갈아타는 역 → 내리는 역)
+  // 집 가는 길 가게를 역별로(가는 순서: 지나는 역·갈아타는 역 → 내리는 역)
   const stops = groupByStop(open.filter((s) => s.nearHome).sort((a, b) => a.stopIndex - b.stopIndex))
   const homeCount = stops.reduce((n, g) => n + g.items.length, 0)
+  const midway = stops.some((g) => g.along !== 'home')
 
   return (
     <Phone tabs>
@@ -131,9 +132,10 @@ function EventHome() {
           <>
             <h2 className="listhead" style={{ marginTop: 16 }}>집 가는 길 식당 <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{homeCount}</span></h2>
             {homeCount === 0 && <p className="pad sub">{trip.destination.name}역 가는 길에는 아직 참여 가게가 없어요.</p>}
+            {midway && <p className="note" style={{ margin: '4px 20px 8px' }}>내리는 역이 아닌 곳에서 나갔다가 다시 타면 지하철 기본요금이 한 번 더 들어요.</p>}
             {stops.map((g) => (
               <div key={g.stop}>
-                <p className="listsub">{g.stop}역 근처{g.along === 'home' ? ', 내리는 역' : ', 갈아타는 역'}</p>
+                <p className="listsub">{g.stop}역 근처{g.along === 'home' ? ', 내리는 역' : g.along === 'transfer' ? ', 갈아타는 역' : ', 지나는 역'}</p>
                 {g.items.map((s) => <StoreRow key={s.storeId} s={s} />)}
               </div>
             ))}

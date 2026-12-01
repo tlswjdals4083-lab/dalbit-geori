@@ -405,14 +405,17 @@ public class CitizenApi {
     List<Station> allStations = stations.findAll();
     Map<Long, String> stationNames = new HashMap<>();
     allStations.forEach(s -> stationNames.put(s.id, s.name));
-    // 행사장 주변: 행사장 역에서 0~2정거장 역 근처(분산). 집 가는 길: 갈아타는 역들과 내리는 역(가는 순서대로)
+    // 행사장 주변: 행사장 역에서 0~2정거장 역 근처(분산). 집 가는 길: 타는 역 다음부터 내리는 역까지 지나는 모든 역(가는 순서대로)
     List<SubwayRouteService.Near> near = area.near(area.venueStation(e), e.venueLat, e.venueLng);
-    List<String> stops = dest.map(d -> routeStops(myTrip.map(t -> t.boardName).orElse(origin.name), board, d, origin)).orElse(List.of());
+    RouteStops route = dest.map(d -> routeStops(myTrip.map(t -> t.boardName).orElse(origin.name), board, d, origin))
+        .orElse(new RouteStops(List.of(), Set.of()));
+    List<String> stops = route.names();
+    List<Station> stopStations = allStations.stream().filter(st -> stops.contains(st.name)).toList(); // 역이 많아져도 거리 계산은 이 역들만
     List<Map<String, Object>> out = new ArrayList<>();
     for (Store s : stores.findAll()) {
       if (!s.active || !"verified".equals(s.verifyStatus)) continue; // 인증 전 가게는 손님에게 안 보임
       int hop = AreaService.hopOf(s, near, stationNames);
-      int stop = hop >= 0 ? -1 : stopIndex(s, stops, stationNames, allStations);
+      int stop = hop >= 0 ? -1 : stopIndex(s, stops, stationNames, stopStations);
       // 사장님 시험가게: 1은 어느 행사든 행사장 앞, 2는 어느 집 방향이든 내리는 역에 둔다(시연용)
       if ("venue".equals(s.demoPlace)) { hop = 0; stop = -1; }
       if ("home".equals(s.demoPlace)) { hop = -1; stop = stops.isEmpty() ? -1 : stops.size() - 1; }
@@ -439,8 +442,8 @@ public class CitizenApi {
       m.put("group", g);
       m.put("photo", firstPhoto(s));
       m.put("nearHome", atHome);
-      // along: venue(행사장 주변) / transfer(갈아타는 역) / home(내리는 역), stop: 그 역 이름, stopIndex: 가는 순서
-      m.put("along", !atHome ? "venue" : stop == stops.size() - 1 ? "home" : "transfer");
+      // along: venue(행사장 주변) / pass(지나는 역) / transfer(갈아타는 역) / home(내리는 역), stop: 그 역 이름, stopIndex: 가는 순서
+      m.put("along", !atHome ? "venue" : stop == stops.size() - 1 ? "home" : route.transfers().contains(stopName) ? "transfer" : "pass");
       m.put("stop", stopName);
       m.put("stopIndex", atHome ? stop : hop - 10); // 행사장 주변(정거장 순) → 집 가는 길(가는 순)
       m.put("hop", hop);
@@ -481,15 +484,23 @@ public class CitizenApi {
     return out;
   }
 
-  /** 타는 역에서 내리는 역까지 갈아타는 역들과 내리는 역 이름(가는 순서). 경로를 못 찾으면 내리는 역만. */
-  List<String> routeStops(String boardName, double[] board, Station dest, Station origin) {
+  /** 집 가는 길의 역들(가는 순서, 마지막이 내리는 역)과 그중 갈아타는 역 */
+  record RouteStops(List<String> names, Set<String> transfers) {}
+
+  /** 타는 역 다음 역부터 내리는 역까지 지나는 모든 역. 경로를 못 찾으면 내리는 역만. */
+  RouteStops routeStops(String boardName, double[] board, Station dest, Station origin) {
     List<String> out = new ArrayList<>();
+    Set<String> transfers = new HashSet<>();
     SubwayRouteService.Route r = lastTrains.preferredRoute(boardName, board[0], board[1], dest.name, dest.lat, dest.lng);
     List<LastTrainService.Leg> legs = LastTrainService.legs(r.segments());
-    for (int i = 1; i < legs.size(); i++) out.add(legs.get(i).from());
+    for (int i = 0; i < legs.size(); i++) {
+      List<String> st = legs.get(i).stations();
+      out.addAll(st.subList(0, st.size() - 1)); // 구간의 마지막 역은 다음 구간의 첫 역이거나 내리는 역
+      if (i > 0) transfers.add(legs.get(i).from());
+    }
     out.add(dest.name);
     out.removeIf(n -> n.equals(origin.name) || n.equals(boardName));
-    return out.stream().distinct().toList();
+    return new RouteStops(out.stream().distinct().toList(), transfers);
   }
 
   /** 가게가 집 가는 길 몇 번째 역 근처인지(그 역에 붙은 가게이거나 600m 안). 아니면 -1 */
@@ -563,6 +574,8 @@ public class CitizenApi {
     Station originSt = stations.findById(e.originStationId).orElseThrow();
     Station nearSt = stations.findById(s.stationId).orElse(originSt);
     m.put("station", Map.of("name", nearSt.name, "lat", nearSt.lat, "lng", nearSt.lng));
+    // 집 가는 길 중간 역 가게: 타고 가다 그 역에서 내려 먹고 다시 탄다(요금 한 번 더)
+    m.put("midway", hop < 0 && s.demoPlace == null && trip.map(dest -> !Objects.equals(s.stationId, dest.id)).orElse(false));
     m.put("rating", Math.round(reviews.avgRating(s.id) * 10) / 10.0);
     m.put("reviewCount", reviews.countByStoreId(s.id));
     m.put("reviews", reviews.findTop20ByStoreIdOrderByIdDesc(s.id).stream().map(r -> {
