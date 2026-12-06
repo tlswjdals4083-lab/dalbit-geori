@@ -34,7 +34,7 @@ public class EndDetector {
 
   /** 순수 규칙: notBefore 이후 처음으로 급증 + 인구 감소가 함께 보인 시각. 없으면 null. */
   public static LocalDateTime detect(List<Reading> rs, LocalDateTime notBefore) {
-    int peak = 0;
+    int peak = 0, low = Integer.MAX_VALUE;
     for (int i = 0; i < rs.size(); i++) {
       Reading r = rs.get(i);
       peak = Math.max(peak, r.people());
@@ -44,9 +44,12 @@ public class EndDetector {
         sum += rs.get(j).boardings10();
         n++;
       }
+      // 인구는 500명 단위 구간이라 행사 중에도 한 칸씩 오르내린다(12/5 잠실: 3,000↔3,500). 그동안 본 적 없는 최저치여야 빠지는 것으로 본다.
+      boolean newLow = r.people() < low;
+      low = Math.min(low, r.people());
       if (n < 2 || r.at().isBefore(notBefore)) continue;
       double avg = sum / n;
-      if (avg > 0 && r.boardings10() >= SURGE * avg && r.people() <= DROP * peak) return r.at();
+      if (avg > 0 && r.boardings10() >= SURGE * avg && r.people() <= DROP * peak && newLow) return r.at();
     }
     return null;
   }

@@ -99,6 +99,18 @@ class RulesTest {
   }
 
   @Test
+  void endDetectorOnJamsil1205() {
+    // 2026-12-05 잠실 실측(18:52~21:19, 5분 간격): 예전 규칙은 20:32(구간 오르내림)에 감지, 실제 해산은 20:52부터
+    var t = java.time.LocalDateTime.of(2026, 12, 5, 18, 52);
+    int[][] v = {{3500, 70}, {3500, 80}, {3500, 80}, {3000, 80}, {3000, 80}, {3500, 60}, {3500, 50}, {3500, 60}, {3000, 50},
+        {3500, 60}, {3500, 150}, {3500, 150}, {3000, 80}, {3000, 70}, {3000, 60}, {3000, 70}, {3000, 70}, {3000, 60}, {3000, 60},
+        {3000, 80}, {3000, 150}, {3000, 150}, {3000, 80}, {3000, 80}, {2500, 250}, {2500, 500}, {2000, 500}, {2000, 400}, {2000, 400}, {1500, 200}};
+    var rs = new java.util.ArrayList<kr.encore.alley.service.EndDetector.Reading>();
+    for (int i = 0; i < v.length; i++) rs.add(new kr.encore.alley.service.EndDetector.Reading(t.plusMinutes(5L * i), v[i][0], v[i][1]));
+    assertEquals(t.plusMinutes(5L * 24), kr.encore.alley.service.EndDetector.detect(rs, t.minusMinutes(2))); // 20:52
+  }
+
+  @Test
   void stationWaitScalesByLoad() {
     var st = java.util.List.of(stat("5호선", "여의도", 2.9, false), stat("9호선", "여의도", 1.9, false),
         stat("9호선", "국회의사당", 2.8, false), stat("5호선", "여의나루", 1.1, true));
