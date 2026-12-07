@@ -56,7 +56,7 @@ export default function PickDest() {
     setRoutes(null)
     setNearStores([])
     if (picked && ev) citizen.post(`/events/${ev.eventId}/routes`, { destinationStationId: picked.id }).then(setRoutes, () => setRoutes(null))
-    // 고른 역 주변(600m)의 앵콜골목 가게를 지도에 점으로
+    // 고른 역 주변(600m)의 달빛거리 가게를 지도에 점으로
     if (picked) citizen.get(`/places/stores?lat=${picked.lat}&lng=${picked.lng}`)
       .then((l) => setNearStores(l.filter((s) => s.hop === 0)), () => setNearStores([]))
   }, [picked?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -152,8 +152,8 @@ export default function PickDest() {
             </div>
             <p className="small" style={{ margin: 0 }}>
               {nearStores.length > 0
-                ? <><span className="dot" style={{ background: '#C2410C' }} />{picked.name}역 근처 앵콜골목 가게 {nearStores.length}곳: {nearStores.map((s) => s.name).join(', ')}</>
-                : <span className="sub">{picked.name}역 근처에는 아직 앵콜골목 가게가 없어요</span>}
+                ? <><span className="dot" style={{ background: '#C2410C' }} />{picked.name}역 근처 달빛거리 가게 {nearStores.length}곳: {nearStores.map((s) => s.name).join(', ')}</>
+                : <span className="sub">{picked.name}역 근처에는 아직 달빛거리 가게가 없어요</span>}
             </p>
             {routes && (
               <div className="routechips">

@@ -30,7 +30,7 @@ export default function Consent() {
     <Phone>
       <header className="hero" style={{ gap: 10, position: 'relative' }}>
         <button className="iconbtn herobtn" aria-label="뒤로" onClick={() => { role.set(null); nav('/', { replace: true }) }}><IconBack /></button>
-        <span className="sign" style={{ fontSize: 20, marginTop: 36 }}>앵콜골목</span>
+        <span className="sign" style={{ fontSize: 20, marginTop: 36 }}>달빛거리</span>
         <h1 style={{ fontSize: 21, lineHeight: 1.4 }}>시작하기 전에<br />이것만 확인해 주세요</h1>
         <p className="sub small" style={{ fontSize: 14 }}>회원가입 없이 바로 써요. 현재 위치는 휴대폰 안에서만 쓰고 서버로 보내지 않아요.</p>
       </header>

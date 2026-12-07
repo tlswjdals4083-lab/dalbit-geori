@@ -77,7 +77,7 @@ export default function QrScanner({ onCode, onClose }) {
         <span className="qrscan-frame" aria-hidden="true" />
       </div>
       <p style={{ color: '#fff', textAlign: 'center', margin: '14px 20px' }}>
-        {error ?? (bad ? '앵콜골목 가게 QR이 아니에요. 계산대의 QR을 비춰 주세요' : '계산대에 있는 가게 QR을 네모 안에 비춰 주세요')}
+        {error ?? (bad ? '달빛거리 가게 QR이 아니에요. 계산대의 QR을 비춰 주세요' : '계산대에 있는 가게 QR을 네모 안에 비춰 주세요')}
       </p>
       <button className="btn ghost" style={{ margin: '0 20px', width: 'calc(100% - 40px)' }} onClick={onClose}>닫기</button>
     </div>

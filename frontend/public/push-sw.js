@@ -7,7 +7,7 @@ self.addEventListener('push', (event) => {
     d = { body: event.data ? event.data.text() : '' }
   }
   event.waitUntil(
-    self.registration.showNotification(d.title || '앵콜골목', {
+    self.registration.showNotification(d.title || '달빛거리', {
       body: d.body || '',
       icon: '/icon-192.png',
       badge: '/icon-192.png',

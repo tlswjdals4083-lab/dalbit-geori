@@ -104,7 +104,7 @@ export function SettlementCard({ id }) {
     const blob = await admin.csv(`/events/${id}/settlement.csv`)
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `앵콜골목-정산-${id}.csv`
+    a.download = `달빛거리-정산-${id}.csv`
     a.click()
     URL.revokeObjectURL(a.href)
   }

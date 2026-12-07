@@ -15,7 +15,7 @@ export default function AdminLayout({ children, error }) {
     <div className="admin">
       <header className="top">
         <div style={{ display: 'flex', alignItems: 'center', gap: 32, flexWrap: 'wrap' }}>
-          <span className="sign" style={{ fontSize: 22 }}>앵콜골목</span>
+          <span className="sign" style={{ fontSize: 22 }}>달빛거리</span>
           <nav>
             <NavLink to="/admin" end className={cls}>행사 결과</NavLink>
             <NavLink to="/admin/sites" className={cls}>달빛야장 후보</NavLink>

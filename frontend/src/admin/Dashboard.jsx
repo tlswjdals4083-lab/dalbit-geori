@@ -46,7 +46,7 @@ export default function Dashboard() {
     const blob = await admin.csv(`/events/${id}/report.csv`)
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `앵콜골목-행사보고-${id}.csv`
+    a.download = `달빛거리-행사보고-${id}.csv`
     a.click()
     URL.revokeObjectURL(a.href)
   }

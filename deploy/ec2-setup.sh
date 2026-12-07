@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 앵콜골목 백엔드 EC2 첫 설치 (Ubuntu 24.04 LTS 기준). 한 번만 실행한다.
+# 달빛거리 백엔드 EC2 첫 설치 (Ubuntu 24.04 LTS 기준). 한 번만 실행한다.
 #   sudo bash ec2-setup.sh            → 이 서버의 공인 IP로 <IP>.sslip.io 주소를 만든다
 #   sudo bash ec2-setup.sh my.domain  → 직접 정한 주소를 쓴다(DNS가 이 서버를 가리켜야 함)
 #

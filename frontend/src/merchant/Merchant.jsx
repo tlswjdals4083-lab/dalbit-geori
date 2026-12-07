@@ -34,7 +34,7 @@ export default function Merchant() {
     return (
       <Phone>
         <main className="pad stack" style={{ '--gap': '12px' }}>
-          <span className="sign tarp" style={{ fontSize: 18 }}>앵콜골목 사장님</span>
+          <span className="sign tarp" style={{ fontSize: 18 }}>달빛거리 사장님</span>
           <h1 style={{ fontSize: 22 }}>{error.message}</h1>
           {error.code !== 'LINK_EXPIRED' && <button className="btn" onClick={() => { setError(null); load() }}>다시 시도</button>}
           <button className={error.code === 'LINK_EXPIRED' ? 'btn' : 'btn ghost'} onClick={() => nav('/owner')}>가게 코드 다시 넣기</button>
@@ -65,7 +65,7 @@ function Brand({ onBack, backLabel = '뒤로' }) {
     <div className="row">
       <span className="row" style={{ gap: 2, justifyContent: 'flex-start' }}>
         {onBack && <button className="iconbtn" style={{ marginLeft: -10 }} aria-label={backLabel} onClick={onBack}><IconBack /></button>}
-        <span className="sign tarp" style={{ fontSize: 18 }}>앵콜골목 사장님</span>
+        <span className="sign tarp" style={{ fontSize: 18 }}>달빛거리 사장님</span>
       </span>
       <SwitchRole />
     </div>
@@ -128,7 +128,7 @@ function Agree({ api, me, onDone }) {
           </div>
           {showTerms && (
             <ol className="small sub terms">
-              <li>앵콜골목은 행사가 끝난 뒤 빈자리가 있는 가게를 손님께 알려 주는 무료 서비스예요. 수수료는 없어요.</li>
+              <li>달빛거리은 행사가 끝난 뒤 빈자리가 있는 가게를 손님께 알려 주는 무료 서비스예요. 수수료는 없어요.</li>
               <li>사장님이 정한 빈 테이블 수와 미리 맡기 수까지만 손님을 보내요. 꽉 차면 "지금 꽉 찼어요"로 언제든 멈출 수 있어요.</li>
               <li>혜택은 사장님이 직접 정하고, 손님이 앱 화면을 보여 주면 제공해 주세요. 술을 무제한·무료로 주는 혜택은 올릴 수 없어요.</li>
               <li>사실과 다른 혜택이나 가게 정보는 구청이 숨기거나 참여를 멈출 수 있어요.</li>

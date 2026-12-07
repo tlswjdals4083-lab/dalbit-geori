@@ -1,4 +1,4 @@
-# 앵콜골목 백엔드 (Render 무료 웹 서비스용). 저장소 루트의 render.yaml이 이 파일로 빌드한다.
+# 달빛거리 백엔드 (Render 무료 웹 서비스용). 저장소 루트의 render.yaml이 이 파일로 빌드한다.
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src
 COPY gradlew settings.gradle build.gradle ./

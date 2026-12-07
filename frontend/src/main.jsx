@@ -31,7 +31,7 @@ class Crash extends Component {
     if (!this.state.error) return this.props.children
     return (
       <div style={{ padding: '48px 24px', textAlign: 'center' }}>
-        <p className="sign tarp" style={{ fontSize: 22, marginBottom: 12 }}>앵콜골목</p>
+        <p className="sign tarp" style={{ fontSize: 22, marginBottom: 12 }}>달빛거리</p>
         <p className="sub" style={{ marginBottom: 20 }}>화면을 여는 중 문제가 생겼어요. 다시 불러와 주세요.</p>
         <button className="btn" style={{ width: 'auto', padding: '0 24px' }} onClick={() => { window.location.href = '/' }}>다시 불러오기</button>
         <p className="small sub" style={{ marginTop: 16 }}>{String(this.state.error?.message ?? '')}</p>

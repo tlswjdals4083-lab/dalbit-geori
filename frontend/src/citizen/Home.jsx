@@ -70,7 +70,7 @@ function EventHome() {
     <Phone tabs>
       <header className="homebar">
         <span className="stack" style={{ '--gap': '2px', minWidth: 0 }}>
-          <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>앵콜골목</span>
+          <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>달빛거리</span>
           <Link to="/events" className="small" style={{ color: 'var(--ink)' }}>{ev?.name ?? joined.name} <u>바꾸기</u></Link>
         </span>
         <span className={'pill' + (ev?.ended ? ' hot' : '')}>{ev ? `지금 ${clock(ev.nowText)}, ${ev.ended ? '행사 끝남' : `${ev.scheduledEnd} 종료 예정`}` : ''}</span>
@@ -167,13 +167,13 @@ function SeoulHome({ joined }) {
     <Phone tabs>
       <header className="homebar">
         <span className="stack" style={{ '--gap': '2px', minWidth: 0 }}>
-          <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>앵콜골목</span>
+          <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>달빛거리</span>
           <Link to="/events" className="small clamp2" style={{ color: 'var(--ink)' }}>{joined.title} <u>바꾸기</u></Link>
         </span>
       </header>
       <div style={{ padding: '0 20px 10px' }} className="stack">
         <AreaMap center={[joined.lat, joined.lng]} venueName={joined.place} area={area} me={me} />
-        <p className="note" style={{ margin: 0 }}>이 행사는 앵콜골목 등록 행사가 아니라 자리 맡기는 안 돼요. 주변 등록 가게와 인파만 보여 드려요.</p>
+        <p className="note" style={{ margin: 0 }}>이 행사는 달빛거리 등록 행사가 아니라 자리 맡기는 안 돼요. 주변 등록 가게와 인파만 보여 드려요.</p>
       </div>
       <main>
         <h2 className="listhead">행사장 주변 식당 {list && <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{list.length}</span>}</h2>

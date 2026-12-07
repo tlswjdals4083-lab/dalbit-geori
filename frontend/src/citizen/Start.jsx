@@ -35,7 +35,7 @@ export default function Start() {
     <Phone>
       <main className="pad stack" style={{ '--gap': '0', justifyContent: 'center', minHeight: '80dvh' }}>
         <div className="stack" style={{ '--gap': '8px', marginBottom: 36 }}>
-          <span className="sign tarp" style={{ fontSize: 40, lineHeight: 1.1 }}>앵콜골목</span>
+          <span className="sign tarp" style={{ fontSize: 40, lineHeight: 1.1 }}>달빛거리</span>
           <p className="sub" style={{ fontSize: 16 }}>행사 끝나고, 집 가는 길에 한잔</p>
         </div>
         <div className="stack" style={{ '--gap': '12px' }}>

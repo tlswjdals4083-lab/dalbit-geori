@@ -1,5 +1,5 @@
 ﻿<#
-  앵콜골목 백엔드를 EC2에 올린다(PC의 PowerShell에서 실행).
+  달빛거리 백엔드를 EC2에 올린다(PC의 PowerShell에서 실행).
 
   처음 한 번(서버 설치 + .env 올리기 + 앱 올리기):
     powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1 -Server 3.35.10.20 -Key C:\keys\encore.pem -Setup
