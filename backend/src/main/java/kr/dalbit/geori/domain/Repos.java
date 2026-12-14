@@ -177,6 +177,14 @@ public final class Repos {
     List<StationStat> findByEventIdOrderByRatioDesc(Long eventId);
   }
 
+  public interface BookingRepo extends JpaRepository<Booking, Long> {
+    Optional<Booking> findByEventIdAndStoreIdAndDeviceId(Long eventId, Long storeId, String deviceId);
+
+    List<Booking> findByEventIdAndDeviceIdOrderByBookAtMinAsc(Long eventId, String deviceId);
+
+    List<Booking> findByEventId(Long eventId);
+  }
+
   public interface MenuRepo extends JpaRepository<Menu, Long> {
     List<Menu> findByStoreIdOrderBySortOrderAsc(Long storeId);
   }

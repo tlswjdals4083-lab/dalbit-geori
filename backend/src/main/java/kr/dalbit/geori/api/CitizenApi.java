@@ -162,6 +162,7 @@ public class CitizenApi {
     m.put("simSpeed", e.simSpeed);
     m.put("simPaused", e.simPaused);
     m.put("simOriginAt", e.simOriginAt == null ? null : e.simOriginAt.toString());
+    m.put("phase", EventsApi.phase(e)); // upcoming이면 손님 화면이 미리 예약 모드
     return m;
   }
 
@@ -411,6 +412,7 @@ public class CitizenApi {
         .orElse(new RouteStops(List.of(), Set.of()));
     List<String> stops = route.names();
     List<Station> stopStations = allStations.stream().filter(st -> stops.contains(st.name)).toList(); // 역이 많아져도 거리 계산은 이 역들만
+    boolean pre = "upcoming".equals(EventsApi.phase(e)); // 행사 전: 자리 대신 미리 예약(예약 페이지·전화)
     Map<Long, String> signature = new HashMap<>(); // 가게별 대표 메뉴(안주 취향으로 고르는 손님용)
     menus.findAll().stream().filter(x -> x.signature).forEach(x -> signature.putIfAbsent(x.storeId, x.name));
     List<Map<String, Object>> out = new ArrayList<>();
@@ -430,7 +432,7 @@ public class CitizenApi {
       boolean open = SeatService.open(s, d, now);
       int avail = open ? seats.bookable(e, d, now) : 0;
       int waiting = seats.waitingCount(e, s.id);
-      String status = !open ? "closed" : avail > 0 ? "open" : d.queueOpen ? "queue" : "closed";
+      String status = pre ? "reserve" : !open ? "closed" : avail > 0 ? "open" : d.queueOpen ? "queue" : "closed";
       boolean crowded = "open".equals(status) && e.endedAt != null
           && RecommendService.crowded(acts.recentViewers(e.id, s.id, now.minusMinutes(RecommendService.VIEW_WINDOW_MIN), dev), avail);
       String stopName = s.demoPlace != null ? (atHome ? stops.get(stop) : area.venueStation(e))
@@ -465,7 +467,12 @@ public class CitizenApi {
       m.put("rating", Math.round(reviews.avgRating(s.id) * 10) / 10.0);
       m.put("reviewCount", reviews.countByStoreId(s.id));
       dest.ifPresent(st -> m.put("stayUntil", Util.hhmm(recs.stayUntil(e, s, st))));
-      if (!atHome) {
+      if (pre) {
+        m.put("reserveUrl", s.reserveUrl);
+        m.put("reservePhone", s.contactPhone);
+        m.put("bookAt", Util.hhmm(PreBookApi.bookAtMin(e, s, atHome ? stop : -1)));
+      }
+      if (!atHome && !pre) {
         int limit = dest.map(st -> recs.stayUntil(e, s, st)).orElse(s.lastOrderMin);
         // 행사장 앞 역에서 타는 가게만(1~2정거장 가게는 그 역에서 타서 행사장 앞 줄을 안 선다)
         if (hop == 0) m.put("waitTip", AreaService.waitTip(e, now, s.walkMin, limit));

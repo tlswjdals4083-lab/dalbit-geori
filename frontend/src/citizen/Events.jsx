@@ -25,15 +25,16 @@ function RegCard({ e, joined, onJoin, me }) {
         <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>
           {e.phase === 'ongoing' && <span className="badge open">진행 중</span>}
           {e.phase === 'ended' && <span className="badge closed">끝남</span>}
-          <span className="small sub">자리 맡기 되는 행사</span>
+          {e.phase === 'upcoming' && <span className="badge queue">행사 전</span>}
+          <span className="small sub">{e.phase === 'upcoming' ? '식당 미리 예약 되는 행사' : '자리 맡기 되는 행사'}</span>
         </span>
         <b style={{ fontSize: 16 }}>{e.name}</b>
         <span className="meta"><IconPin size={14} />{e.venue}{me ? `, 내 위치에서 ${dist(Math.round(distM(me, { lat: e.venueLat, lng: e.venueLng })))}` : ''}</span>
-        <span className="small">{e.ended ? `${clock(e.endedAt)}에 끝남` : `${clock(e.scheduledEnd)} 종료 예정`}{e.mode === 'simulation' ? ', 시연' : ''}</span>
+        <span className="small">{e.phase === 'upcoming' ? `${e.serviceDate.slice(5).replace('-', '.')} ${clock(e.scheduledStart)}~${clock(e.scheduledEnd)}` : e.ended ? `${clock(e.endedAt)}에 끝남` : `${clock(e.scheduledEnd)} 종료 예정`}{e.mode === 'simulation' || e.name.includes('(시연)') ? ', 시연' : ''}</span>
       </span>
       {joined
         ? <span className="badge good">참가 중</span>
-        : <button className="btn small" onClick={() => onJoin({ type: 'registered', eventId: e.eventId, name: e.name })}>이 행사에 왔어요</button>}
+        : <button className="btn small" onClick={() => onJoin({ type: 'registered', eventId: e.eventId, name: e.name })}>{e.phase === 'upcoming' ? '미리 예약하기' : '이 행사에 왔어요'}</button>}
     </article>
   )
 }
@@ -112,7 +113,8 @@ export default function Events() {
 
         {ongoing.length > 0 && <h2 className="listhead">진행 중인 행사</h2>}
         {ongoing.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} me={me} />)}
-        {upcoming.length > 0 && <h2 className="listhead">참가할 수 있는 행사</h2>}
+        {upcoming.length > 0 && <h2 className="listhead">다가오는 행사</h2>}
+        {upcoming.length > 0 && <p className="listsub" style={{ paddingTop: 0 }}>행사 전에 주변과 집 가는 길 식당을 미리 예약할 수 있어요.</p>}
         {upcoming.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} me={me} />)}
         {ended.length > 0 && <h2 className="listhead">끝난 행사</h2>}
         {ended.map((e) => <RegCard key={e.eventId} e={e} joined={isJoined(e)} onJoin={join} me={me} />)}

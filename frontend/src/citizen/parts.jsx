@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { IconGift, IconPin, Thumb } from '../icons.jsx'
+import { ReserveBox } from './PreBook.jsx'
 
 export const won = (n) => n.toLocaleString('ko-KR') + '원'
 /** 서비스일 기준 "24:28" → "00:28" (사람이 읽는 시각) */
@@ -11,6 +12,7 @@ export const clock = (t) => {
 export const dist = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + 'km' : m + 'm')
 
 export function WaitBadge({ s }) {
+  if (s.status === 'reserve') return null // 행사 전: 자리 대신 미리 예약 칸
   if (s.status === 'info') return <span className="badge closed">달빛거리 등록 가게</span>
   if (s.status === 'open' && s.crowded) return <span className="badge queue">바로 입장 {s.availableTables}팀, 지금 보는 사람이 많아요</span>
   if (s.status === 'open') return <span className="badge open">바로 입장 {s.availableTables}팀</span>
@@ -64,11 +66,12 @@ export function Keywords({ list, sig }) {
 }
 
 /** 식당 목록 한 줄: 이름·별점 / 출구에서 몇 분 / 웨이팅·1인 금액 / (있으면) 오늘만 혜택 */
-export function StoreRow({ s }) {
-  // 서울 행사(등록 안 됨)에서는 자리 맡기가 안 돼서 상세로 가지 않는다
-  const Tag = s.status === 'info' ? 'div' : Link
+export function StoreRow({ s, pre }) {
+  // 서울 행사(등록 안 됨)·행사 전(미리 예약)에는 자리 맡기가 안 돼서 상세로 가지 않는다
+  const still = s.status === 'info' || s.status === 'reserve'
+  const Tag = still ? 'div' : Link
   return (
-    <Tag {...(s.status === 'info' ? {} : { to: `/store/${s.storeId}` })} className="listrow">
+    <Tag {...(still ? {} : { to: `/store/${s.storeId}` })} className="listrow">
       <span style={{ position: 'relative', flex: 'none' }}>
         <Thumb src={s.photo} group={s.group} size={76} />
         {s.benefit && <span className="thumbtag">혜택</span>}
@@ -86,6 +89,7 @@ export function StoreRow({ s }) {
           <span style={{ fontSize: 14, fontWeight: 700 }}>1인 {won(s.avgPrice)}</span>
         </span>
         <BenefitLine text={s.benefit} />
+        {s.status === 'reserve' && pre && <ReserveBox s={s} eventId={pre.eventId} booking={pre.bookings?.find((b) => b.storeId === s.storeId)} onChange={pre.reload} />}
         <PerkLine text={s.perk} />
         <WaitTipLine t={s.waitTip} />
       </span>

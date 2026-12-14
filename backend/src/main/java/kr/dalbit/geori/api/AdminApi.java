@@ -78,7 +78,8 @@ public class AdminApi {
    * 로그인 토큰 = 만료시각.아이디.서명. 서명 열쇠는 그 계정의 비밀번호 해시라서
    * 서버를 다시 켜도 로그인이 유지되고, 비밀번호를 바꾸면 이전 토큰은 바로 막힌다.
    */
-  String auth(String header) {
+  /** 행정 로그인 확인. public: 다른 컨트롤러(PreBookApi)가 프록시를 거쳐 불러도 진짜 빈에서 돌게 */
+  public String auth(String header) {
     String token = header != null && header.startsWith("Bearer ") ? header.substring(7) : "";
     String[] p = token.split("\\.", 3);
     ApiException denied = new ApiException(HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED", "다시 로그인해 주세요");

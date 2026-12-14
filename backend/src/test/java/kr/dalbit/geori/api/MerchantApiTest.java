@@ -39,6 +39,36 @@ class MerchantApiTest {
   }
 
   @Test
+  void reserveLinksAreOnlyNaverOrCatchtable() {
+    assertEquals("https://booking.naver.com/booking/6/bizes/1", MerchantApi.reserveUrlOf(" https://booking.naver.com/booking/6/bizes/1 "));
+    assertEquals("https://naver.me/abc", MerchantApi.reserveUrlOf("https://naver.me/abc"));
+    assertEquals("https://app.catchtable.co.kr/ct/shop/x", MerchantApi.reserveUrlOf("https://app.catchtable.co.kr/ct/shop/x"));
+    assertNull(MerchantApi.reserveUrlOf("  "));
+    for (String bad : new String[] {"http://booking.naver.com/", "https://evil.com/naver.com", "https://naver.com.evil.com/",
+        "https://user@booking.naver.com/", "javascript:alert(1)", "https://notcatchtable.co.kr/"})
+      assertThrows(ApiException.class, () -> MerchantApi.reserveUrlOf(bad), bad);
+    assertEquals("02-123-4567", MerchantApi.phoneOf("02-123-4567"));
+    assertNull(MerchantApi.phoneOf(""));
+    for (String bad : new String[] {"123", "02-123-4567; x", "+82-2-123-4567"})
+      assertThrows(ApiException.class, () -> MerchantApi.phoneOf(bad), bad);
+  }
+
+  @Test
+  void bookAtIsAfterTheEventEndsRoundedTo10() {
+    var e = new kr.dalbit.geori.domain.Event();
+    e.serviceDate = java.time.LocalDate.of(2026, 12, 24);
+    e.scheduledEnd = e.serviceDate.atTime(21, 0);
+    e.venueLat = 37.5725;
+    e.venueLng = 126.9769;
+    var s = new kr.dalbit.geori.domain.Store();
+    s.lat = 37.5725;
+    s.lng = 126.9769; // 행사장 바로 앞: 걷기 1분 + 5분 → 21:06 → 21:10
+    assertEquals(21 * 60 + 10, PreBookApi.bookAtMin(e, s, -1));
+    s.walkMin = 4; // 집 가는 길 3번째 역: 21:00 + 10 + 9 + 4 + 5 = 21:28 → 21:30
+    assertEquals(21 * 60 + 30, PreBookApi.bookAtMin(e, s, 2));
+  }
+
+  @Test
   void onlyRealImagesAreAccepted() {
     byte[] jpg = new byte[16];
     jpg[0] = (byte) 0xFF; jpg[1] = (byte) 0xD8;

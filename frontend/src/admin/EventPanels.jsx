@@ -134,6 +134,27 @@ export function SettlementCard({ id }) {
   )
 }
 
+/** 행사 전 미리 예약 PoC 지표: 예약하기·전화 누름, "예약했어요", 그중 행사 날 QR로 온 비율, 집 방향 분포 */
+export function PreBookCard({ id }) {
+  const [p, error] = usePoll(() => (id ? admin.get(`/events/${id}/prebook`) : Promise.resolve(null)), 15000, [id])
+  const dest = Object.entries(p?.destinations ?? {}).sort((a, b) => b[1] - a[1])
+  return (
+    <section className="stack">
+      <h2 style={{ fontSize: 18 }}>행사 전 미리 예약</h2>
+      <p className="small sub">가게 예약 페이지(네이버 예약·캐치테이블)나 전화로 연결한 횟수와, 손님이 "예약했어요"로 남긴 예약이에요.{error ? ` ${error.message}` : ''}</p>
+      <div className="tablewrap"><table>
+        <tbody>
+          <tr><td>예약하기 누름</td><td className="num">{p?.linkClicks ?? 0}번</td></tr>
+          <tr><td>전화 예약 누름</td><td className="num">{p?.phoneClicks ?? 0}번</td></tr>
+          <tr><td>예약했어요</td><td className="num">{p?.bookings ?? 0}건 ({p?.people ?? 0}명)</td></tr>
+          <tr><td>그중 행사 날 QR로 방문 확인</td><td className="num">{p?.visited ?? 0}건 ({p?.visitRate ?? 0}%)</td></tr>
+        </tbody>
+      </table></div>
+      <p className="small sub">예약한 손님의 집 방향(역별 통계에 동의한 손님만): {dest.length ? dest.map(([k, v]) => `${k} ${v}명`).join(', ') : '아직 없어요'}</p>
+    </section>
+  )
+}
+
 /** 운영 상태: 최근 60분 요청·오류·느린 API. 오류가 몰리면 맨 위에 경고 */
 export function OpsCard() {
   const [o, error] = usePoll(() => admin.get('/ops'), 15000)

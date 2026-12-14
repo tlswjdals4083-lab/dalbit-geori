@@ -231,6 +231,11 @@ details[open] summary::after { content: ' 접기'; }
 .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mini.ticket { display: inline-flex; align-items: center; gap: 4px; background: var(--tarp); color: #fff; border-color: var(--tarp); text-decoration: none; font-weight: 700; }
 .mini.ticket:hover { color: #fff; background: var(--tarp-dark); }
+/* 행사 전 미리 예약 칸 */
+.reservebox { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 8px; background: var(--wash); }
+a.mini { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
+.mini.reserve { display: inline-flex; align-items: center; background: #03C75A; color: #fff; border-color: #03C75A; font-weight: 700; text-decoration: none; }
+.mini.reserve:hover { color: #fff; filter: brightness(0.95); }
 a.mini { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
 
 .conglegend { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--sub); flex-wrap: wrap; }

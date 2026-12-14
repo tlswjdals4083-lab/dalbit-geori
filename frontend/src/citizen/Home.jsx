@@ -28,7 +28,7 @@ export default function Home() {
 }
 
 /** 행사장 주변 식당: 행사장 앞 → 1정거장 → 2정거장, 역마다 지금 인파 */
-function NearList({ list, area }) {
+function NearList({ list, area, pre }) {
   const groups = groupByStop([...list].sort((a, b) => a.hop - b.hop))
   const spot = (name) => area?.spots?.find((s) => s.name === name)
   return groups.map((g) => (
@@ -37,7 +37,7 @@ function NearList({ list, area }) {
         {g.stop}역, {hopLabel(g.hop)}{spot(g.stop)?.level ? <span>, 지금 <b>{spot(g.stop).level}</b></span> : null}
         {spot(g.stop)?.waitMin > 0 ? <span>, 역 대기 약 {spot(g.stop).waitMin}분</span> : null}
       </p>
-      {g.items.map((s) => <StoreRow key={s.storeId} s={s} />)}
+      {g.items.map((s) => <StoreRow key={s.storeId} s={s} pre={pre} />)}
     </div>
   ))
 }
@@ -52,6 +52,11 @@ function EventHome() {
   const [list] = usePoll(() => (ev && trip !== undefined ? citizen.get(`/events/${ev.eventId}/stores`) : Promise.resolve(null)), 8000, [ev?.eventId, trip?.tripId, trip === undefined])
   const [area] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/area`) : Promise.resolve(null)), 10000, [ev?.eventId])
   const me = useMyPosition(null)
+  // 행사 전: 자리 대신 미리 예약(예약 페이지·전화로 하고 "예약했어요"로 남김)
+  const upcoming = ev?.phase === 'upcoming'
+  const [tick, setTick] = useState(0)
+  const [bookings] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/prebook/me`) : Promise.resolve(null)), 30000, [ev?.eventId, tick])
+  const pre = ev && { eventId: ev.eventId, bookings, reload: () => setTick((t) => t + 1) }
 
   useEffect(() => {
     if (ev) citizen.get(`/events/${ev.eventId}/trips/me`).then(setTrip, () => setTrip(null))
@@ -76,7 +81,7 @@ function EventHome() {
           <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>달빛거리</span>
           <Link to="/events" className="small" style={{ color: 'var(--ink)' }}>{ev?.name ?? joined.name} <u>바꾸기</u></Link>
         </span>
-        <span className={'pill' + (ev?.ended ? ' hot' : '')}>{ev ? `지금 ${clock(ev.nowText)}, ${ev.ended ? '행사 끝남' : `${ev.scheduledEnd} 종료 예정`}` : ''}</span>
+        <span className={'pill' + (ev?.ended ? ' hot' : '')}>{!ev ? '' : upcoming ? `${ev.serviceDate.slice(5).replace('-', '.')} ${clock(ev.scheduledStart)}~${clock(ev.scheduledEnd)}, 행사 전` : `지금 ${clock(ev.nowText)}, ${ev.ended ? '행사 끝남' : `${ev.scheduledEnd} 종료 예정`}`}</span>
       </header>
 
       {ev?.live && (
@@ -117,7 +122,13 @@ function EventHome() {
             <span className="btn small" style={{ width: 'auto', height: 36 }}>정하기</span>
           )}
         </Link>
-        {ev && !ev.ended && <div style={{ paddingTop: 8 }}><PushOptIn eventId={ev.eventId} /></div>}
+        {ev && !ev.ended && !upcoming && <div style={{ paddingTop: 8 }}><PushOptIn eventId={ev.eventId} /></div>}
+        {upcoming && (
+          <p className="note" style={{ marginTop: 8 }}>
+            <b>행사 전이에요.</b> 끝나는 시각에 맞춰 행사장 주변이나 집 가는 길 식당을 미리 예약해 두세요.
+            예약은 각 가게의 예약 페이지(네이버 예약·캐치테이블)나 전화로 하고, 예약했으면 "예약했어요"로 남겨 두세요.
+          </p>
+        )}
       </div>
 
       <main>
@@ -126,12 +137,12 @@ function EventHome() {
         {(dealCount > 0 || tastes.length > 0) && (
           <div className="chips" style={{ borderBottom: 0, paddingTop: 4 }} aria-label="취향으로 고르기">
             <button className={'chiptab' + (!pick ? ' on' : '')} aria-pressed={!pick} onClick={() => setPick(null)}>전체 {all.length}</button>
-            {dealCount > 0 && <button className={'chiptab deal' + (pick === 'deal' ? ' on' : '')} aria-pressed={pick === 'deal'} onClick={() => setPick('deal')}>오늘만 혜택 {dealCount}</button>}
+            {dealCount > 0 && <button className={'chiptab deal' + (pick === 'deal' ? ' on' : '')} aria-pressed={pick === 'deal'} onClick={() => setPick('deal')}>{upcoming ? '행사 날 혜택' : '오늘만 혜택'} {dealCount}</button>}
             {tastes.map(([k, n]) => <button key={k} className={'chiptab' + (pick === k ? ' on' : '')} aria-pressed={pick === k} onClick={() => setPick(pick === k ? null : k)}>{k} {n}</button>)}
           </div>
         )}
         {list && near.length === 0 && <p className="pad sub">행사장 주변에는 지금 손님을 받는 식당이 없어요.</p>}
-        <NearList list={near} area={area} />
+        <NearList list={near} area={area} pre={pre} />
         {trip && list && (
           <>
             <h2 className="listhead" style={{ marginTop: 16 }}>집 가는 길 식당 <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{homeCount}</span></h2>
@@ -140,7 +151,7 @@ function EventHome() {
             {stops.map((g) => (
               <div key={g.stop}>
                 <p className="listsub">{g.stop}역 근처{g.along === 'home' ? ', 내리는 역' : g.along === 'transfer' ? ', 갈아타는 역' : ', 지나는 역'}</p>
-                {g.items.map((s) => <StoreRow key={s.storeId} s={s} />)}
+                {g.items.map((s) => <StoreRow key={s.storeId} s={s} pre={pre} />)}
               </div>
             ))}
           </>

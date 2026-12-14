@@ -53,6 +53,12 @@ public class RouteStoreSeeder {
     {"신당", "신당떡볶이", "분식", "즉석떡볶이 골목", 8, 3, null, "8번 출구", 4, -120, 100},
     {"청구", "청구곱창", "고깃집", "곱창과 막창", 6, 2, null, "3번 출구", 3, 110, 90},
     // 잠실 종합운동장 콘서트 주변(0~2정거장)
+    // 예정 행사(광화문) 미리 예약 시연용
+    {"광화문", "세종로국밥", "한식", "한우 국밥과 수육, 광장 바로 옆", 8, 3, null, "2번 출구", 3, 120, -90},
+    {"광화문", "광화문노가리", "호프", "노가리와 생맥주, 퇴근길 단골집", 10, 4, null, "7번 출구", 4, -130, 110},
+    {"종각", "종각이자카야", "술집", "꼬치와 하이볼, 조용한 2층", 7, 2, null, "3-1번 출구", 3, 110, 100},
+    {"시청", "시청포차", "포차", "어묵탕과 계란말이, 늦게까지", 8, 3, null, "4번 출구", 4, -120, -100},
+    {"경복궁", "서촌막걸리", "한식", "전과 막걸리, 한옥 골목", 6, 2, null, "2번 출구", 5, 130, -110},
     {"종합운동장", "운동장앞치킨", "호프", "공연 날 단골 치킨집", 10, 4, "콘서트 티켓 보여 주면 음료 서비스", "9번 출구", 4, -150, 120},
     {"종합운동장", "종합운동장국밥", "한식", "24시간 국밥", 8, 3, null, "6번 출구", 3, 130, -100},
     {"잠실새내", "새내포차", "포차", "새마을시장 골목 포차", 10, 4, null, "4번 출구", 3, 120, 90},
@@ -84,7 +90,55 @@ public class RouteStoreSeeder {
       Map.entry("DDP앞포차", "활기찬,요즘 K-pop"), Map.entry("광희동양꼬치", "활기찬,요즘 K-pop"), Map.entry("을지로노가리", "활기찬,7080 음악"),
       Map.entry("신당떡볶이", "요즘 K-pop"), Map.entry("청구곱창", "조용한,재즈"),
       Map.entry("운동장앞치킨", "활기찬,요즘 K-pop"), Map.entry("종합운동장국밥", "조용한"), Map.entry("새내포차", "활기찬,7080 음악"),
-      Map.entry("삼성역고깃집", "조용한,재즈"));
+      Map.entry("삼성역고깃집", "조용한,재즈"),
+      Map.entry("세종로국밥", "조용한"), Map.entry("광화문노가리", "활기찬,7080 음악"), Map.entry("종각이자카야", "조용한,재즈"),
+      Map.entry("시청포차", "활기찬,요즘 K-pop"), Map.entry("서촌막걸리", "조용한,7080 음악"));
+
+  /** 시연 가게 예약 방법(가상): https면 예약 페이지, 아니면 전화. 실제 가게 페이지가 아니라 각 서비스 첫 화면이다.
+   *  전화는 쓰지 않는 국번(0000)이다. 목록에 없는 가게는 "당일 자리 맡기만". 예약 방법이 비어 있는 가게에만 넣는다 */
+  static final Map<String, String> RESERVE = Map.ofEntries(
+      Map.entry("세종로국밥", "https://booking.naver.com/"), Map.entry("광화문노가리", "02-0000-1234"),
+      Map.entry("종각이자카야", "https://app.catchtable.co.kr/"), Map.entry("서촌막걸리", "https://booking.naver.com/"),
+      Map.entry("종로포차", "https://booking.naver.com/"), Map.entry("종로닭한마리", "02-0000-2345"),
+      Map.entry("합정이자카야", "https://app.catchtable.co.kr/"), Map.entry("왕십리곱창", "02-0000-3456"),
+      Map.entry("신도림닭갈비", "https://booking.naver.com/"), Map.entry("강남술집", "https://app.catchtable.co.kr/"),
+      Map.entry("홍대포차", "https://booking.naver.com/"), Map.entry("건대양꼬치", "02-0000-4567"),
+      Map.entry("동대문닭한마리", "https://booking.naver.com/"), Map.entry("청량리순댓국", "02-0000-5678"));
+
+  /** 예정 행사(미리 예약 시연): 늘 며칠 뒤로 둔다. {이름, 장소, 위도, 경도, 출발역, 도시데이터 장소, 시작 시, 끝 시} */
+  static final Object[] UPCOMING = {"서울윈터페스타 광화문 (시연)", "광화문광장", 37.5725, 126.9769, "광화문", "광화문·덕수궁", 17, 21};
+
+  /** 예정 행사를 만들고, 날짜가 3일 안으로 다가오면 5일 뒤로 다시 민다(시연 때 늘 "행사 전"이게) */
+  void upcoming(List<Station> all) {
+    String name = (String) UPCOMING[0];
+    Event u = events.findAll().stream().filter(x -> x.name.equals(name)).findFirst().orElse(null);
+    java.time.LocalDate today = java.time.LocalDate.now(EventService.SEOUL);
+    if (u == null) {
+      Station st = all.stream().filter(x -> x.name.equals(UPCOMING[4])).findFirst().orElse(null);
+      if (st == null) return;
+      u = new Event();
+      u.name = name;
+      u.venueName = (String) UPCOMING[1];
+      u.venueLat = (double) UPCOMING[2];
+      u.venueLng = (double) UPCOMING[3];
+      u.originStationId = st.id;
+      u.cityArea = (String) UPCOMING[5];
+      u.mode = "live";
+      u.serviceDate = today.plusDays(5);
+      u.scheduledStart = u.serviceDate.atTime((int) UPCOMING[6], 0);
+      u.scheduledEnd = u.serviceDate.atTime((int) UPCOMING[7], 0);
+      u.scenarioEndAt = u.scheduledEnd;
+      events.save(u);
+      log.info("예정 행사 {}를 만들었어요", name);
+    } else if (u.serviceDate.isBefore(today.plusDays(3))) {
+      long shift = java.time.temporal.ChronoUnit.DAYS.between(u.serviceDate, today.plusDays(5));
+      u.serviceDate = u.serviceDate.plusDays(shift);
+      if (u.scheduledStart != null) u.scheduledStart = u.scheduledStart.plusDays(shift);
+      if (u.scheduledEnd != null) u.scheduledEnd = u.scheduledEnd.plusDays(shift);
+      if (u.scenarioEndAt != null) u.scenarioEndAt = u.scenarioEndAt.plusDays(shift);
+      u.endedAt = null;
+    }
+  }
 
   /** 시연 영상에서 사장님이 등록하는 가게. 배포 사이트도 영상과 같게 보이도록 정보·사진·메뉴를 채운다 */
   static final String SHOWCASE = "광희동양꼬치";
@@ -230,6 +284,7 @@ public class RouteStoreSeeder {
       events.save(n);
       log.info("시연 행사 {}를 만들었어요", n.name);
     }
+    upcoming(all);
     // 시연 가게는 모든 시연 행사에 참여(받을게요): 행사장 주변뿐 아니라 집 가는 길 가게도 상세·자리 맡기가 되게
     for (Event ev : events.findAll()) {
       if (!"simulation".equals(ev.mode)) continue;
@@ -248,6 +303,10 @@ public class RouteStoreSeeder {
     }
     for (Store s : stores.findAll()) {
       if (s.keywords == null && KEYWORDS.containsKey(s.name)) s.keywords = KEYWORDS.get(s.name);
+      if (s.reserveUrl == null && s.contactPhone == null && RESERVE.containsKey(s.name)) {
+        String r = RESERVE.get(s.name);
+        if (r.startsWith("https://")) s.reserveUrl = r; else s.contactPhone = r;
+      }
       if (SHOWCASE.equals(s.name) && SHOWCASE_SEED_INTRO.equals(s.intro) && "verified".equals(s.verifyStatus)) showcase(s);
     }
     // 메뉴·리뷰가 하나도 없는 시연 가게에 업종별 메뉴와 예시 리뷰를 넣는다(사장님 시험가게는 빈 채로 둔다)

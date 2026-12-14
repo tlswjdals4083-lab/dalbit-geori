@@ -93,6 +93,8 @@ public class MerchantApi {
     m.put("walkMin", s.walkMin);
     m.put("photoUrls", photoList(s));
     m.put("keywords", keywordList(s));
+    m.put("reserveUrl", s.reserveUrl);
+    m.put("contactPhone", s.contactPhone);
     m.put("menus", menus.findByStoreIdOrderBySortOrderAsc(s.id).stream().map(x -> {
       Map<String, Object> mm = new LinkedHashMap<>();
       mm.put("name", x.name);
@@ -120,6 +122,33 @@ public class MerchantApi {
     if (picked.stream().anyMatch(k -> !KEYWORDS.contains(k))) throw ApiException.bad("BAD_KEYWORD", "키워드를 목록에서 골라 주세요");
     if (picked.stream().filter(MOODS::contains).distinct().count() > 1) throw ApiException.bad("BAD_KEYWORD", "분위기는 하나만 골라 주세요");
     return String.join(",", KEYWORDS.stream().filter(picked::contains).toList());
+  }
+
+  /** 예약 링크는 네이버(예약·플레이스)와 캐치테이블 https 주소만(손님을 엉뚱한 사이트로 보내지 않게). 빈칸이면 지움 */
+  static String reserveUrlOf(String raw) {
+    String v = raw.strip();
+    if (v.isEmpty()) return null;
+    if (v.length() > 300) throw ApiException.bad("BAD_RESERVE_URL", "예약 링크가 너무 길어요");
+    java.net.URI u;
+    try {
+      u = new java.net.URI(v);
+    } catch (java.net.URISyntaxException e) {
+      throw ApiException.bad("BAD_RESERVE_URL", "예약 링크를 확인해 주세요");
+    }
+    String h = u.getHost() == null ? "" : u.getHost().toLowerCase();
+    boolean ok = "https".equals(u.getScheme()) && u.getUserInfo() == null
+        && (h.equals("naver.me") || h.endsWith(".naver.com") || h.equals("catchtable.co.kr") || h.endsWith(".catchtable.co.kr"));
+    if (!ok) throw ApiException.bad("BAD_RESERVE_URL", "네이버 예약이나 캐치테이블 링크만 넣을 수 있어요");
+    return v;
+  }
+
+  /** 예약 전화: 숫자와 - 만, 9~11자리. 빈칸이면 지움 */
+  static String phoneOf(String raw) {
+    String v = raw.strip();
+    if (v.isEmpty()) return null;
+    String digits = v.replace("-", "");
+    if (!digits.matches("0\\d{8,10}") || !v.matches("[0-9-]+")) throw ApiException.bad("BAD_PHONE", "전화번호를 확인해 주세요(예: 02-123-4567)");
+    return v;
   }
 
   static List<String> keywordList(Store s) {
@@ -269,7 +298,8 @@ public class MerchantApi {
   }
 
   public record SetupReq(Integer tableCount, String benefitText, String lastOrder, String intro, String category, Integer avgPrice,
-      String exitName, List<String> photoUrls, Double lat, Double lng, String address, List<String> keywords) {}
+      String exitName, List<String> photoUrls, Double lat, Double lng, String address, List<String> keywords,
+      String reserveUrl, String contactPhone) {}
 
   /** 처음 설정 (F-M01, M1 화면). */
   @PutMapping("/store")
@@ -311,6 +341,8 @@ public class MerchantApi {
       s.photoUrls = String.join(",", req.photoUrls().stream().map(u -> ownPhoto(s, u)).toList());
     }
     if (req.keywords() != null) s.keywords = keywordsOf(req.keywords());
+    if (req.reserveUrl() != null) s.reserveUrl = reserveUrlOf(req.reserveUrl());
+    if (req.contactPhone() != null) s.contactPhone = phoneOf(req.contactPhone());
     if (req.lat() != null && req.lng() != null) setLocation(s, req.lat(), req.lng());
     if (req.address() != null && !req.address().isBlank()) {
       if (req.address().length() > 200) throw ApiException.bad("BAD_ADDRESS", "주소가 너무 길어요");
