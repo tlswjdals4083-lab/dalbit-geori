@@ -4,6 +4,7 @@ import { citizen, role, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconAlert, IconSun, IconTrain } from '../icons.jsx'
 import { StoreRow, clock } from './parts.jsx'
+import { KEYWORDS } from '../merchant/StoreInfo.jsx'
 import { AreaMap, LeaveCard, groupByStop, hopLabel } from './Area.jsx'
 import { useMyPosition } from './RouteMap.jsx'
 import { useInstall } from '../install.js'
@@ -45,7 +46,7 @@ function EventHome() {
   const { ev, joined } = useEvent()
   const [trip, setTrip] = useState(undefined)
   const [showClosed, setShowClosed] = useState(false)
-  const [dealOnly, setDealOnly] = useState(false)
+  const [pick, setPick] = useState(null) // null(전체) | 'deal'(오늘만 혜택) | 취향 키워드
   const nav = useNavigate()
   const [canInstall, install] = useInstall()
   const [list] = usePoll(() => (ev && trip !== undefined ? citizen.get(`/events/${ev.eventId}/stores`) : Promise.resolve(null)), 8000, [ev?.eventId, trip?.tripId, trip === undefined])
@@ -58,7 +59,9 @@ function EventHome() {
 
   const all = list?.filter((s) => s.status !== 'closed') ?? []
   const dealCount = all.filter((s) => s.benefit).length
-  const open = dealOnly ? all.filter((s) => s.benefit) : all
+  // 취향 칩: 지금 손님 받는 가게에 있는 키워드만, 가게 수와 함께
+  const tastes = KEYWORDS.map((k) => [k, all.filter((s) => s.keywords?.includes(k)).length]).filter(([, n]) => n > 0)
+  const open = pick === 'deal' ? all.filter((s) => s.benefit) : pick ? all.filter((s) => s.keywords?.includes(pick)) : all
   const closed = list?.filter((s) => s.status === 'closed') ?? []
   const near = open.filter((s) => !s.nearHome)
   // 집 가는 길 가게를 역별로(가는 순서: 지나는 역·갈아타는 역 → 내리는 역)
@@ -120,10 +123,11 @@ function EventHome() {
       <main>
         <h2 className="listhead">행사장 주변 식당 {list && <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{near.length}</span>}</h2>
         {!list && <p className="pad sub">식당을 불러오는 중이에요</p>}
-        {dealCount > 0 && (
-          <div className="chips" style={{ borderBottom: 0, paddingTop: 4 }}>
-            <button className={'chiptab' + (!dealOnly ? ' on' : '')} onClick={() => setDealOnly(false)}>전체 {all.length}</button>
-            <button className={'chiptab deal' + (dealOnly ? ' on' : '')} onClick={() => setDealOnly(true)}>오늘만 혜택 {dealCount}</button>
+        {(dealCount > 0 || tastes.length > 0) && (
+          <div className="chips" style={{ borderBottom: 0, paddingTop: 4 }} aria-label="취향으로 고르기">
+            <button className={'chiptab' + (!pick ? ' on' : '')} aria-pressed={!pick} onClick={() => setPick(null)}>전체 {all.length}</button>
+            {dealCount > 0 && <button className={'chiptab deal' + (pick === 'deal' ? ' on' : '')} aria-pressed={pick === 'deal'} onClick={() => setPick('deal')}>오늘만 혜택 {dealCount}</button>}
+            {tastes.map(([k, n]) => <button key={k} className={'chiptab' + (pick === k ? ' on' : '')} aria-pressed={pick === k} onClick={() => setPick(pick === k ? null : k)}>{k} {n}</button>)}
           </div>
         )}
         {list && near.length === 0 && <p className="pad sub">행사장 주변에는 지금 손님을 받는 식당이 없어요.</p>}

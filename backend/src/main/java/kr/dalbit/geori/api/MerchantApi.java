@@ -92,6 +92,7 @@ public class MerchantApi {
     m.put("stationName", s.stationId == null ? null : stations.findById(s.stationId).map(x -> x.name).orElse(null));
     m.put("walkMin", s.walkMin);
     m.put("photoUrls", photoList(s));
+    m.put("keywords", keywordList(s));
     m.put("menus", menus.findByStoreIdOrderBySortOrderAsc(s.id).stream().map(x -> {
       Map<String, Object> mm = new LinkedHashMap<>();
       mm.put("name", x.name);
@@ -110,6 +111,20 @@ public class MerchantApi {
   }
 
   static final List<String> CATEGORIES = List.of("한식", "고깃집", "닭갈비", "술집", "호프", "포차", "횟집", "분식");
+  /** 손님 취향 키워드: 분위기(하나만) + 음악. 화면 목록(StoreInfo.jsx KEYWORDS)과 같게 */
+  static final List<String> MOODS = List.of("조용한", "활기찬");
+  static final List<String> KEYWORDS = List.of("조용한", "활기찬", "7080 음악", "재즈", "요즘 K-pop");
+
+  /** 고른 키워드를 검사해 목록 순서로 저장할 값으로. 아무것도 안 고르면 빈 문자열 */
+  static String keywordsOf(List<String> picked) {
+    if (picked.stream().anyMatch(k -> !KEYWORDS.contains(k))) throw ApiException.bad("BAD_KEYWORD", "키워드를 목록에서 골라 주세요");
+    if (picked.stream().filter(MOODS::contains).distinct().count() > 1) throw ApiException.bad("BAD_KEYWORD", "분위기는 하나만 골라 주세요");
+    return String.join(",", KEYWORDS.stream().filter(picked::contains).toList());
+  }
+
+  static List<String> keywordList(Store s) {
+    return s.keywords == null || s.keywords.isBlank() ? List.of() : List.of(s.keywords.split(","));
+  }
   static final java.util.regex.Pattern PHOTO_URL = java.util.regex.Pattern.compile("/api/v1/photos/(\\d+)");
   static final java.util.regex.Pattern DATA_URL = java.util.regex.Pattern.compile("^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$");
 
@@ -254,7 +269,7 @@ public class MerchantApi {
   }
 
   public record SetupReq(Integer tableCount, String benefitText, String lastOrder, String intro, String category, Integer avgPrice,
-      String exitName, List<String> photoUrls, Double lat, Double lng, String address) {}
+      String exitName, List<String> photoUrls, Double lat, Double lng, String address, List<String> keywords) {}
 
   /** 처음 설정 (F-M01, M1 화면). */
   @PutMapping("/store")
@@ -295,6 +310,7 @@ public class MerchantApi {
       if (req.photoUrls().size() > 5) throw ApiException.bad("TOO_MANY_PHOTOS", "대표 사진은 5장까지예요");
       s.photoUrls = String.join(",", req.photoUrls().stream().map(u -> ownPhoto(s, u)).toList());
     }
+    if (req.keywords() != null) s.keywords = keywordsOf(req.keywords());
     if (req.lat() != null && req.lng() != null) setLocation(s, req.lat(), req.lng());
     if (req.address() != null && !req.address().isBlank()) {
       if (req.address().length() > 200) throw ApiException.bad("BAD_ADDRESS", "주소가 너무 길어요");

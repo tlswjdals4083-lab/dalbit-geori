@@ -73,6 +73,19 @@ public class RouteStoreSeeder {
       Map.entry("횟집", new Object[][] {{"모둠회 (중)", "제철 생선", 50000}, {"매운탕", "", 12000}}));
 
   /** 시연용 예시 리뷰(화면에 "시연용 예시"로 표시) */
+  /** 시연 가게 취향 키워드(가상). 아직 키워드가 없는(null) 가게에만 넣는다 */
+  static final Map<String, String> KEYWORDS = Map.ofEntries(
+      Map.entry("골목순댓국", "조용한"), Map.entry("여의포차", "활기찬,7080 음악"), Map.entry("샛강호프", "활기찬,요즘 K-pop"),
+      Map.entry("국회단골고깃집", "조용한"), Map.entry("신길호프", "7080 음악"), Map.entry("나루포차", "활기찬,요즘 K-pop"),
+      Map.entry("한강치킨", "7080 음악"), Map.entry("당산닭갈비", "활기찬"), Map.entry("청량리순댓국", "조용한"),
+      Map.entry("청량리포차", "활기찬,7080 음악"), Map.entry("왕십리호프", "요즘 K-pop"), Map.entry("강남술집", "조용한,재즈"),
+      Map.entry("홍대포차", "활기찬,요즘 K-pop"), Map.entry("건대호프", "활기찬,요즘 K-pop"), Map.entry("종로포차", "7080 음악"),
+      Map.entry("합정이자카야", "조용한,재즈"), Map.entry("수유호프", "7080 음악"),
+      Map.entry("DDP앞포차", "활기찬,요즘 K-pop"), Map.entry("광희동양꼬치", "활기찬"), Map.entry("을지로노가리", "활기찬,7080 음악"),
+      Map.entry("신당떡볶이", "요즘 K-pop"), Map.entry("청구곱창", "조용한,재즈"),
+      Map.entry("운동장앞치킨", "활기찬,요즘 K-pop"), Map.entry("종합운동장국밥", "조용한"), Map.entry("새내포차", "활기찬,7080 음악"),
+      Map.entry("삼성역고깃집", "조용한,재즈"));
+
   static final Object[][] REVIEWS = {
     {5, "행사 끝나고 한 정거장 와서 바로 앉았어요"}, {4, "행사장 앞보다 훨씬 한산했어요"}, {4, "자리 맡아 두고 가니 기다리지 않았어요"},
     {5, "막차 시간 맞춰 나오기 좋았어요"}, {4, "사장님이 친절해요"},
@@ -184,6 +197,9 @@ public class RouteStoreSeeder {
         d.repliedFreeTables = d.freeTables;
         days.save(d);
       }
+    }
+    for (Store s : stores.findAll()) {
+      if (s.keywords == null && KEYWORDS.containsKey(s.name)) s.keywords = KEYWORDS.get(s.name);
     }
     // 메뉴·리뷰가 하나도 없는 시연 가게에 업종별 메뉴와 예시 리뷰를 넣는다(사장님 시험가게는 빈 채로 둔다)
     int i = 0;

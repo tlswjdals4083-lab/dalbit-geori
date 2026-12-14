@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { citizen, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconBack, IconClock, IconGift, IconPeople, IconPin, IconWon, Thumb } from '../icons.jsx'
-import { PerkLine, Stars, WaitTipLine, clock, won } from './parts.jsx'
+import { Keywords, PerkLine, Stars, WaitTipLine, clock, won } from './parts.jsx'
 import RouteMap, { RouteSummary, useRoute, useMyPosition, useTrip } from './RouteMap.jsx'
 
 const TABS = [['wait', '웨이팅'], ['menu', '메뉴'], ['review', '리뷰']]
@@ -61,6 +61,7 @@ export default function StoreDetail() {
           <div className="stack" style={{ '--gap': '4px' }}>
             <h1 className="sign" style={{ fontSize: 28, lineHeight: 1.2 }}>{s.name}</h1>
             <span className="small sub">{s.category} <Stars rating={s.rating} count={s.reviewCount} />{s.goodPrice && <span className="badge good" style={{ marginLeft: 6 }}>서울시 착한가격업소</span>}</span>
+            <Keywords list={s.keywords} />
           </div>
           <ul className="facts">
             <li><IconPin size={18} />{s.where}</li>

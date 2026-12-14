@@ -27,6 +27,18 @@ class MerchantApiTest {
   }
 
   @Test
+  void keywordsComeFromTheList() {
+    assertEquals("조용한,재즈", MerchantApi.keywordsOf(java.util.List.of("재즈", "조용한", "재즈"))); // 목록 순서, 중복 없이
+    assertEquals("", MerchantApi.keywordsOf(java.util.List.of()));
+    assertThrows(ApiException.class, () -> MerchantApi.keywordsOf(java.util.List.of("시끄러운")));
+    assertThrows(ApiException.class, () -> MerchantApi.keywordsOf(java.util.List.of("조용한", "활기찬"))); // 분위기는 하나만
+    var s = new kr.dalbit.geori.domain.Store();
+    assertTrue(MerchantApi.keywordList(s).isEmpty());
+    s.keywords = "활기찬,7080 음악";
+    assertEquals(java.util.List.of("활기찬", "7080 음악"), MerchantApi.keywordList(s));
+  }
+
+  @Test
   void onlyRealImagesAreAccepted() {
     byte[] jpg = new byte[16];
     jpg[0] = (byte) 0xFF; jpg[1] = (byte) 0xD8;

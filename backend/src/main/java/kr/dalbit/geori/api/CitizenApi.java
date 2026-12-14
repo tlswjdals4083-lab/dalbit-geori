@@ -411,6 +411,8 @@ public class CitizenApi {
         .orElse(new RouteStops(List.of(), Set.of()));
     List<String> stops = route.names();
     List<Station> stopStations = allStations.stream().filter(st -> stops.contains(st.name)).toList(); // 역이 많아져도 거리 계산은 이 역들만
+    Map<Long, String> signature = new HashMap<>(); // 가게별 대표 메뉴(안주 취향으로 고르는 손님용)
+    menus.findAll().stream().filter(x -> x.signature).forEach(x -> signature.putIfAbsent(x.storeId, x.name));
     List<Map<String, Object>> out = new ArrayList<>();
     for (Store s : stores.findAll()) {
       if (!s.active || !"verified".equals(s.verifyStatus)) continue; // 인증 전 가게는 손님에게 안 보임
@@ -441,6 +443,8 @@ public class CitizenApi {
       m.put("category", s.category);
       m.put("group", g);
       m.put("photo", firstPhoto(s));
+      m.put("keywords", MerchantApi.keywordList(s));
+      m.put("signatureMenu", signature.get(s.id));
       m.put("nearHome", atHome);
       // along: venue(행사장 주변) / pass(지나는 역) / transfer(갈아타는 역) / home(내리는 역), stop: 그 역 이름, stopIndex: 가는 순서
       m.put("along", !atHome ? "venue" : stop == stops.size() - 1 ? "home" : route.transfers().contains(stopName) ? "transfer" : "pass");
@@ -540,6 +544,7 @@ public class CitizenApi {
     m.put("name", s.name);
     m.put("category", s.category);
     m.put("intro", s.intro);
+    m.put("keywords", MerchantApi.keywordList(s));
     m.put("lat", s.lat);
     m.put("lng", s.lng);
     m.put("where", Util.exitLabel(stations.findById(s.stationId).map(x -> x.name).orElse(origin.name), s.exitName) + "에서 걸어서 " + s.walkMin + "분");

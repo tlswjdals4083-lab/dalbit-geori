@@ -46,4 +46,6 @@ public class Store {
   /** 대표 사진 주소들(쉼표로 구분). 없으면 화면이 업종 그림을 보여 준다. */
   @Column(length = 2000)
   public String photoUrls;
+  /** 손님 취향 키워드(쉼표로 구분, MerchantApi.KEYWORDS 중에서). null이면 아직 안 고름, 빈 문자열이면 고르지 않기로 함 */
+  public String keywords;
 }

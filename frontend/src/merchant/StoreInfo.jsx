@@ -5,6 +5,12 @@ import AddressSearch from './AddressSearch.jsx'
 // 사장님 가게 정보: 소개·업종·1인 금액, 대표 사진, 메뉴, 위치. 손님 화면(목록·상세)에 그대로 보인다.
 
 export const CATEGORIES = ['한식', '고깃집', '닭갈비', '술집', '호프', '포차', '횟집', '분식']
+// 손님 취향 키워드. 서버 MerchantApi.KEYWORDS와 같게. 분위기는 하나만
+export const KEYWORD_GROUPS = [
+  { title: '분위기', one: true, items: ['조용한', '활기찬'] },
+  { title: '음악', items: ['7080 음악', '재즈', '요즘 K-pop'] },
+]
+export const KEYWORDS = KEYWORD_GROUPS.flatMap((g) => g.items)
 
 /** 사진을 긴 쪽 1024px JPEG로 줄여 data URL로(서버는 500KB까지 받는다, base64라 글자 수는 약 4/3배) */
 async function shrink(file) {
@@ -37,6 +43,7 @@ export function infoFrom(me) {
     avgPrice: me.avgPrice || 15000,
     exitName: me.exitName ?? '',
     photoUrls: me.photoUrls ?? [],
+    keywords: me.keywords ?? [],
     menus: (me.menus ?? []).map((m) => ({ ...m, description: m.description ?? '' })),
     lat: me.lat || null,
     lng: me.lng || null,
@@ -53,6 +60,7 @@ export async function saveInfo(api, info) {
     avgPrice: Number(info.avgPrice) || 0,
     exitName: info.exitName,
     photoUrls: info.photoUrls,
+    keywords: info.keywords,
     ...(info.moved && info.lat ? { lat: info.lat, lng: info.lng } : {}),
     ...(info.address ? { address: info.address } : {}),
   })
@@ -103,6 +111,25 @@ export default function StoreInfo({ api, me, info, onChange }) {
         <label className="stack small" style={{ '--gap': '6px' }}>1인 평균 금액(원)
           <input className="field" type="number" inputMode="numeric" min={0} step={1000} value={info.avgPrice} onChange={(e) => set({ avgPrice: e.target.value })} />
         </label>
+      </section>
+
+      <section className="stack" style={{ '--gap': '10px' }}>
+        <b style={{ fontSize: 17 }}>가게 분위기 <span className="sub small">(손님이 취향대로 고를 때 써요, 없으면 비워 두세요)</span></b>
+        {KEYWORD_GROUPS.map((g) => (
+          <div key={g.title} className="stack small" style={{ '--gap': '6px' }}>
+            <span>{g.title}{g.one ? ' (하나만)' : ''}</span>
+            <div className="row" style={{ justifyContent: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+              {g.items.map((k) => {
+                const on = info.keywords.includes(k)
+                const rest = info.keywords.filter((x) => x !== k && !(g.one && g.items.includes(x)))
+                return (
+                  <button key={k} type="button" className={'chiptab' + (on ? ' on' : '')} aria-pressed={on}
+                    onClick={() => set({ keywords: on ? rest : [...rest, k] })}>{k}</button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </section>
 
       <section className="stack" style={{ '--gap': '10px' }}>

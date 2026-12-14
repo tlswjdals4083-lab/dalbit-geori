@@ -52,6 +52,17 @@ export function PerkLine({ text }) {
   return <span className="perkline"><b>분산 혜택</b><span>{text}</span></span>
 }
 
+/** 가게 취향 키워드(분위기·음악)와 대표 메뉴 */
+export function Keywords({ list, sig }) {
+  if (!list?.length && !sig) return null
+  return (
+    <span className="kwline">
+      {sig && <span className="kw sig">대표 {sig}</span>}
+      {list?.map((k) => <span key={k} className="kw">{k}</span>)}
+    </span>
+  )
+}
+
 /** 식당 목록 한 줄: 이름·별점 / 출구에서 몇 분 / 웨이팅·1인 금액 / (있으면) 오늘만 혜택 */
 export function StoreRow({ s }) {
   // 서울 행사(등록 안 됨)에서는 자리 맡기가 안 돼서 상세로 가지 않는다
@@ -69,6 +80,7 @@ export function StoreRow({ s }) {
           {s.goodPrice && <span className="badge good">착한가격</span>}
         </span>
         <span className="meta"><IconPin size={15} />{s.where.replace('내리는 역 ', '')}에서 {s.walkMin}분</span>
+        <Keywords list={s.keywords} sig={s.signatureMenu} />
         <span className="row">
           <WaitBadge s={s} />
           <span style={{ fontSize: 14, fontWeight: 700 }}>1인 {won(s.avgPrice)}</span>
