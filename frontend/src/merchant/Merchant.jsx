@@ -32,7 +32,7 @@ export default function Merchant() {
 
   if (error) {
     return (
-      <Phone>
+      <Phone clock={false}>
         <main className="pad stack" style={{ '--gap': '12px' }}>
           <span className="sign tarp" style={{ fontSize: 18 }}>달빛거리 사장님</span>
           <h1 style={{ fontSize: 22 }}>{error.message}</h1>
@@ -43,7 +43,7 @@ export default function Merchant() {
       </Phone>
     )
   }
-  if (!me) return <Phone><main className="pad sub">불러오는 중이에요</main></Phone>
+  if (!me) return <Phone clock={false}><main className="pad sub">불러오는 중이에요</main></Phone>
   if (!me.consentDone) return <Agree api={api} me={me} onDone={load} />
   if (me.verifyStatus !== 'verified') {
     if (view === 'setup') return <Setup api={api} me={me} first={!me.tableCount} onCancel={() => setView(null)} onDone={() => { load(); setView(null) }} />
@@ -111,7 +111,7 @@ function Agree({ api, me, onDone }) {
   }
 
   return (
-    <Phone>
+    <Phone clock={false}>
       <header className="pad stack divider" style={{ '--gap': '8px' }}>
         <Brand onBack={leave} backLabel="가게 코드 다시 넣기" />
         <h1 style={{ fontSize: 22, lineHeight: 1.4 }}>{me.name} 사장님,<br />처음 오셨네요</h1>
@@ -173,7 +173,7 @@ function Verify({ api, me, onDone, onSetup }) {
 
   if (me.verifyStatus === 'pending') {
     return (
-      <Phone>
+      <Phone clock={false}>
         <main className="pad stack" style={{ '--gap': '14px' }}>
           <Brand onBack={leave} backLabel="가게 코드 다시 넣기" />
           <h1 style={{ fontSize: 22, lineHeight: 1.4 }}>구청에서 가게를<br />확인하고 있어요</h1>
@@ -189,7 +189,7 @@ function Verify({ api, me, onDone, onSetup }) {
   }
 
   return (
-    <Phone>
+    <Phone clock={false}>
       <header className="pad stack divider" style={{ '--gap': '8px' }}>
         <Brand onBack={leave} backLabel="가게 코드 다시 넣기" />
         <h1 style={{ fontSize: 22, lineHeight: 1.4 }}>{me.name}<br />사장님이 맞는지 확인할게요</h1>
@@ -265,7 +265,7 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
   }
 
   return (
-    <Phone>
+    <Phone clock={false}>
       <header className="pad stack divider" style={{ '--gap': '8px' }}>
         <Brand onBack={onCancel ?? leave} backLabel={onCancel ? '뒤로' : '가게 코드 다시 넣기'} />
         <h1 style={{ fontSize: 22 }}>{first ? '가게 정보를 알려 주세요' : '가게 정보 고치기'}</h1>
@@ -302,7 +302,7 @@ function Today({ api, onSetup, version = 0 }) {
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(false)
 
-  if (!today) return <Phone><main className="pad sub">불러오는 중이에요</main></Phone>
+  if (!today) return <Phone clock={false}><main className="pad sub">불러오는 중이에요</main></Phone>
   if (today.reply === 'accept' && !editing) return <Live api={api} onChangeReply={() => setEditing(true)} onSetup={onSetup} />
 
   const total = Math.max(1, today.tableCount)
@@ -323,7 +323,7 @@ function Today({ api, onSetup, version = 0 }) {
   }
 
   return (
-    <Phone>
+    <Phone clock={today.sim}>
       <header className="pad stack divider" style={{ '--gap': '8px' }}>
         <Brand onBack={editing ? () => setEditing(false) : undefined} backLabel="영업 화면으로" />
         <p className="small sub">{today.eventName}, {today.ended ? '행사 끝남' : `${today.scheduledEnd} 종료 예정`}</p>
@@ -361,10 +361,10 @@ function Today({ api, onSetup, version = 0 }) {
 function Live({ api, onChangeReply, onSetup }) {
   const [live, , setLive] = usePoll(() => api.get('/live'), 5000, [api])
   const update = async (body) => setLive(await api.post('/live', body))
-  if (!live) return <Phone><main className="pad sub">불러오는 중이에요</main></Phone>
+  if (!live) return <Phone clock={false}><main className="pad sub">불러오는 중이에요</main></Phone>
 
   return (
-    <Phone>
+    <Phone clock={live.sim}>
       <header className="pad stack divider" style={{ '--gap': '6px', paddingTop: 24 }}>
         <span className="sub" style={{ fontSize: 14 }}>{live.storeName}, {live.paused ? `${live.pausedUntil}까지 웨이팅만 받는 중` : '지금 손님 안내 중'}</span>
         {live.eventName && <span className="small sub">{live.eventName} 손님</span>}

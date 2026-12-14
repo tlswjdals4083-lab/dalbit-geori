@@ -383,6 +383,7 @@ public class MerchantApi {
     m.put("verifyStatus", s.verifyStatus);
     m.put("benefitText", s.benefitText);
     m.put("benefitHidden", s.benefitHidden);
+    m.put("sim", CitizenApi.status(e)); // 화면 맨 위 시연 시계(손님이 고른 행사가 아니라 이 가게 행사)
     return m;
   }
 
@@ -475,6 +476,7 @@ public class MerchantApi {
     m.put("settlement", Map.of("visits", bill.visits(), "fee", bill.fee(), "charged", bill.charged(),
         "pilotFree", settlement.pilotFree(), "perkTeams", bill.perkTeams(), "perkRefund", bill.perkRefund()));
     m.put("pushCount", pushSubs.findByStoreId(s.id).size());
+    m.put("sim", CitizenApi.status(e));
     return m;
   }
 

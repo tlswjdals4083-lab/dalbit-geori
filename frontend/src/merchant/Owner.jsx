@@ -25,7 +25,7 @@ export default function Owner() {
   }
 
   return (
-    <Phone>
+    <Phone clock={false}>
       <header className="topbar">
         <button className="iconbtn" aria-label="뒤로" onClick={() => nav('/')}><IconBack /></button>
         <h1 style={{ fontSize: 18 }}>사장님으로 시작</h1>

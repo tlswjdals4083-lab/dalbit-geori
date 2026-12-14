@@ -4,6 +4,7 @@ import { admin, usePoll } from '../api.js'
 import { useEvent } from '../event.jsx'
 import AdminLayout from './AdminLayout.jsx'
 import { clock } from '../citizen/parts.jsx'
+import { meters } from '../citizen/RouteMap.jsx'
 import { EndCheckCard, ExperimentCard, OpsCard, SchedulePanel, SettlementCard } from './EventPanels.jsx'
 
 const REPLY = { accept: '받음', decline: '쉼' }
@@ -128,9 +129,9 @@ export default function Dashboard() {
           <h2 style={{ fontSize: 18 }}>골목별 방문</h2>
           <div className="mapbox">
             {ev && (
-              <MapContainer center={[37.5225, 126.925]} zoom={15} style={{ height: '100%' }}>
+              <MapContainer key={ev.eventId} center={[ev.venueLat, ev.venueLng]} zoom={15} style={{ height: '100%' }}>
                 <TileLayer attribution="&copy; OpenStreetMap" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                {(stores ?? []).filter((s) => s.lat > 37.519 && s.lat < 37.526).map((s) => (
+                {(stores ?? []).filter((s) => meters({ lat: ev.venueLat, lng: ev.venueLng }, s) < 1500).map((s) => (
                   <CircleMarker key={s.storeId} center={[s.lat, s.lng]} radius={6 + s.visits * 3}
                     pathOptions={{ color: '#C2410C', fillColor: '#C2410C', fillOpacity: s.reply === 'accept' ? 0.6 : 0.15 }}>
                     <Tooltip>{s.name}: 방문 {s.visits}, 꽉 참 {s.pauseCount}회</Tooltip>

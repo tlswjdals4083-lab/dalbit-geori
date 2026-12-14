@@ -23,10 +23,11 @@ export function useEvent() {
   return useContext(EventContext)
 }
 
-/** 시연 행사일 때 화면 맨 위에 가상 시각을 보여 준다. */
-export function SimBar() {
-  const { ev, joined } = useEvent()
-  if (!ev || ev.mode !== 'simulation' || joined?.type === 'seoul') return null // 서울 행사는 실제 시각
+/** 시연 행사일 때 화면 맨 위에 가상 시각을 보여 준다. clock을 주면 그 행사(사장님 화면: 가게 행사), false면 안 보인다. */
+export function SimBar({ clock: own }) {
+  const { ev: joinedEv, joined } = useEvent()
+  const ev = own === undefined ? joinedEv : own
+  if (!ev || ev.mode !== 'simulation' || (own === undefined && joined?.type === 'seoul')) return null // 서울 행사는 실제 시각
   return (
     <div className="simbar" role="status">
       시연 {clock(ev.nowText)}{ev.simPaused ? ' 멈춤' : ` ${ev.simSpeed}배속`}
@@ -54,11 +55,11 @@ function OfflineBar() {
   return <div className="offlinebar" role="alert">{error.code === 'NETWORK' ? '서버에 연결하는 중이에요. 쉬던 서버가 깨어나는 데 1분쯤 걸릴 수 있어요' : error.message}</div>
 }
 
-export function Phone({ children, tabs = false }) {
+export function Phone({ children, tabs = false, clock }) {
   return (
     <div className={'phone' + (tabs ? ' with-tabs' : '')}>
       <OfflineBar />
-      <SimBar />
+      <SimBar clock={clock} />
       {children}
       {tabs && <TabBar />}
     </div>
