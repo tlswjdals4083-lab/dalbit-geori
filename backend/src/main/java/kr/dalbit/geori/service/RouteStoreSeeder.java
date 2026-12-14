@@ -81,10 +81,56 @@ public class RouteStoreSeeder {
       Map.entry("청량리포차", "활기찬,7080 음악"), Map.entry("왕십리호프", "요즘 K-pop"), Map.entry("강남술집", "조용한,재즈"),
       Map.entry("홍대포차", "활기찬,요즘 K-pop"), Map.entry("건대호프", "활기찬,요즘 K-pop"), Map.entry("종로포차", "7080 음악"),
       Map.entry("합정이자카야", "조용한,재즈"), Map.entry("수유호프", "7080 음악"),
-      Map.entry("DDP앞포차", "활기찬,요즘 K-pop"), Map.entry("광희동양꼬치", "활기찬"), Map.entry("을지로노가리", "활기찬,7080 음악"),
+      Map.entry("DDP앞포차", "활기찬,요즘 K-pop"), Map.entry("광희동양꼬치", "활기찬,요즘 K-pop"), Map.entry("을지로노가리", "활기찬,7080 음악"),
       Map.entry("신당떡볶이", "요즘 K-pop"), Map.entry("청구곱창", "조용한,재즈"),
       Map.entry("운동장앞치킨", "활기찬,요즘 K-pop"), Map.entry("종합운동장국밥", "조용한"), Map.entry("새내포차", "활기찬,7080 음악"),
       Map.entry("삼성역고깃집", "조용한,재즈"));
+
+  /** 시연 영상에서 사장님이 등록하는 가게. 배포 사이트도 영상과 같게 보이도록 정보·사진·메뉴를 채운다 */
+  static final String SHOWCASE = "광희동양꼬치";
+  /** 처음 넣은 소개 그대로일 때만(사장님이 고친 뒤나 시연 녹화용으로 비운 가게는 건드리지 않음) */
+  static final String SHOWCASE_SEED_INTRO = "양꼬치와 마라탕";
+
+  void showcase(Store s) {
+    s.category = "고깃집";
+    s.intro = "숯불 양꼬치와 마라탕, 새벽까지 해요";
+    s.tableCount = 8;
+    s.lastOrderMin = 25 * 60 + 30; // 01:30
+    s.avgPrice = 18000;
+    s.benefitText = "행사 끝나고 1시간 동안 10% 할인";
+    s.benefitHidden = false;
+    s.keywords = "활기찬,요즘 K-pop";
+    s.photoUrls = seedPhoto(s, "shop") + "," + seedPhoto(s, "room");
+    menus.deleteAll(menus.findByStoreIdOrderBySortOrderAsc(s.id));
+    Object[][] items = {{"양꼬치 10개", "숯불에 직접 구워 드세요", 13000, "m1"}, {"마라탕", "맵기 1~3단계", 9000, "m2"}};
+    for (int i = 0; i < items.length; i++) {
+      Menu mi = new Menu();
+      mi.storeId = s.id;
+      mi.name = (String) items[i][0];
+      mi.description = (String) items[i][1];
+      mi.price = (int) items[i][2];
+      mi.signature = i == 0;
+      mi.sortOrder = i;
+      mi.photoUrl = seedPhoto(s, (String) items[i][3]);
+      menus.save(mi);
+    }
+    log.info("시연 가게 {}를 영상과 같게 채웠어요", s.name);
+  }
+
+  /** resources/seed/showcase-{name}.jpg를 가게 사진으로 넣고 주소를 돌려준다 */
+  String seedPhoto(Store s, String name) {
+    try (var in = getClass().getResourceAsStream("/seed/showcase-" + name + ".jpg")) {
+      Photo p = new Photo();
+      p.storeId = s.id;
+      p.contentType = "image/jpeg";
+      p.data = in.readAllBytes();
+      p.createdAt = java.time.Instant.now();
+      photos.save(p);
+      return "/api/v1/photos/" + p.id;
+    } catch (java.io.IOException | NullPointerException e) {
+      throw new IllegalStateException("시연 사진이 없어요: " + name, e);
+    }
+  }
 
   static final Object[][] REVIEWS = {
     {5, "행사 끝나고 한 정거장 와서 바로 앉았어요"}, {4, "행사장 앞보다 훨씬 한산했어요"}, {4, "자리 맡아 두고 가니 기다리지 않았어요"},
@@ -103,12 +149,14 @@ public class RouteStoreSeeder {
   private final StoreDayRepo days;
   private final MenuRepo menus;
   private final ReviewRepo reviews;
+  private final PhotoRepo photos;
   private final boolean seedDemo;
 
   public RouteStoreSeeder(EventRepo events, StationRepo stations, StoreRepo stores, StoreDayRepo days,
-      MenuRepo menus, ReviewRepo reviews, @Value("${app.seed-demo:true}") boolean seedDemo) {
+      MenuRepo menus, ReviewRepo reviews, PhotoRepo photos, @Value("${app.seed-demo:true}") boolean seedDemo) {
     this.menus = menus;
     this.reviews = reviews;
+    this.photos = photos;
     this.events = events;
     this.stations = stations;
     this.stores = stores;
@@ -200,6 +248,7 @@ public class RouteStoreSeeder {
     }
     for (Store s : stores.findAll()) {
       if (s.keywords == null && KEYWORDS.containsKey(s.name)) s.keywords = KEYWORDS.get(s.name);
+      if (SHOWCASE.equals(s.name) && SHOWCASE_SEED_INTRO.equals(s.intro) && "verified".equals(s.verifyStatus)) showcase(s);
     }
     // 메뉴·리뷰가 하나도 없는 시연 가게에 업종별 메뉴와 예시 리뷰를 넣는다(사장님 시험가게는 빈 채로 둔다)
     int i = 0;
