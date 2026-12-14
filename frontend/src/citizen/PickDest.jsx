@@ -114,7 +114,7 @@ export default function PickDest() {
       </div>
       <div style={{ height: picked ? 220 : 380, transition: 'height .2s' }}>
         {ev && (
-          <MapContainer center={[37.535, 126.96]} zoom={11} style={{ height: '100%' }} scrollWheelZoom preferCanvas>
+          <MapContainer center={[ev.venueLat, ev.venueLng]} zoom={11} style={{ height: '100%' }} scrollWheelZoom preferCanvas>
             <TileLayer attribution="&copy; OpenStreetMap" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
             <CongestionLayer zones={cong?.zones} />
             <ClickCatcher onPick={onMapPick} />
