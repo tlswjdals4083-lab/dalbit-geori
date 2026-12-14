@@ -33,10 +33,12 @@ public class MerchantApi {
   private final PhotoRepo photos;
   private final PushSubRepo pushSubs;
   private final SettlementService settlement;
+  private final AreaService area;
 
   public MerchantApi(EventService events, SeatService seats, ConsentService consents, MerchantLinkRepo links,
       StoreRepo stores, StoreDayRepo days, HoldRepo holds, QueueRepo queue, SeoulDataService seoul,
-      StationRepo stations, MenuRepo menus, PhotoRepo photos, PushSubRepo pushSubs, SettlementService settlement) {
+      StationRepo stations, MenuRepo menus, PhotoRepo photos, PushSubRepo pushSubs, SettlementService settlement, AreaService area) {
+    this.area = area;
     this.pushSubs = pushSubs;
     this.settlement = settlement;
     this.stations = stations;
@@ -326,13 +328,28 @@ public class MerchantApi {
 
   /**
    * 사장님 화면이 볼 행사: 행사가 여럿이라 손님이 이 가게를 맡거나 줄 선 행사를 따라간다.
-   * 지금 맡아 둔 자리 → 줄 선 손님 → 가장 최근 자리 맡기 순, 아무것도 없으면 첫 행사.
+   * 지금 맡아 둔 자리 → 줄 선 손님 → 가장 최근 자리 맡기 → 가게가 행사장 주변(0~2정거장)인 행사 순, 아무것도 없으면 첫 행사.
    */
   Event storeEvent(Store s) {
     return holds.findFirstByStoreIdAndStatusOrderByIdDesc(s.id, "held").map(h -> h.eventId)
         .or(() -> queue.findFirstByStoreIdAndStatusInOrderByIdDesc(s.id, List.of("waiting", "offered")).map(q -> q.eventId))
         .or(() -> holds.findFirstByStoreIdOrderByIdDesc(s.id).map(h -> h.eventId))
-        .map(events::get).orElseGet(events::current);
+        .map(events::get).or(() -> nearbyEvent(s)).orElseGet(events::current);
+  }
+
+  /** 가게가 행사장 주변에 있는 행사(여럿이면 행사장 역에 가까운 쪽). DDP 앞 가게의 응답이 여의도 행사로 가지 않게. */
+  Optional<Event> nearbyEvent(Store s) {
+    if (s.demoPlace != null) return Optional.empty(); // 시험가게는 응답을 모든 행사에 똑같이 적용한다
+    Map<Long, String> names = new HashMap<>();
+    stations.findAll().forEach(st -> names.put(st.id, st.name));
+    return closest(events.all(), e -> AreaService.hopOf(s, area.near(area.venueStation(e), e.venueLat, e.venueLng), names));
+  }
+
+  /** 정거장 수가 0 이상인 행사 중 가장 가까운 것(같으면 먼저 등록된 행사) */
+  static Optional<Event> closest(List<Event> all, java.util.function.ToIntFunction<Event> hopOf) {
+    Map<Event, Integer> hop = new HashMap<>();
+    for (Event e : all) hop.put(e, hopOf.applyAsInt(e));
+    return all.stream().filter(e -> hop.get(e) >= 0).min(Comparator.comparingInt((Event e) -> hop.get(e)).thenComparingLong(e -> e.id));
   }
 
   StoreDay day(Event e, Store s) {
