@@ -1,6 +1,6 @@
 # 배포 안내 (Render + Vercel, 무료·카드 없이)
 
-화면은 Vercel(`https://<프로젝트>.vercel.app`), 서버는 Render 무료 웹 서비스(`https://encore-alley.onrender.com`)에 올립니다.
+화면은 Vercel(`https://<프로젝트>.vercel.app`), 서버는 Render 무료 웹 서비스(`https://encore-alley.onrender.com`, 옛 이름을 그대로 쓰는 서버 주소)에 올립니다.
 둘 다 GitHub 계정으로 가입하고 카드가 필요 없습니다. 휴대폰은 Vercel 주소 하나만 엽니다.
 
 ```
@@ -19,7 +19,7 @@
 
 ## 1. GitHub에 올리기 (한 번)
 
-1. github.com에서 새 저장소를 만듭니다(Private 추천). 예: `encore-alley`
+1. github.com에서 새 저장소를 만듭니다(Private 추천). 예: `dalbit-geori`
 2. 이 프로젝트 폴더를 올립니다. 올리기 전에 아래 파일이 **올라가지 않는지** 확인합니다(`.gitignore`에 들어 있음).
    - `.env`, `.env.production` (API 키·비밀번호)
    - `backend/data/`, `data/` (개발용 DB)
@@ -47,7 +47,7 @@
 1. vercel.com → GitHub로 가입·로그인
 2. **Add New → Project** → 같은 저장소 선택
 3. **Root Directory: `frontend`** 로 지정(나머지는 `frontend/vercel.json`이 정함) → **Deploy**
-4. 프로젝트 이름이 주소가 됩니다. 예: `encore-alley` → `https://encore-alley.vercel.app`
+4. 프로젝트 이름이 주소가 됩니다. 예: `dalbit-geori` → `https://dalbit-geori.vercel.app`
 
 ## 4. 확인
 
@@ -100,7 +100,7 @@ Render 무료 플랜은 한 달 750시간까지라 서버 하나를 계속 켜 �
 `deploy/ec2-setup.sh`(서버 설치)와 `deploy/deploy.ps1`(PC에서 한 줄 배포)이 준비되어 있습니다.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1 -Server <탄력적IP> -Key C:\keys\encore.pem -Setup
+powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1 -Server <탄력적IP> -Key C:\keys\dalbit.pem -Setup
 ```
 
 EC2는 Ubuntu 24.04, t3.small, 보안 그룹 22·80·443, 탄력적 IP를 쓰고, `.env.production`에 값을 채운 뒤 실행합니다.

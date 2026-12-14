@@ -3,7 +3,7 @@
 #   sudo bash ec2-setup.sh            → 이 서버의 공인 IP로 <IP>.sslip.io 주소를 만든다
 #   sudo bash ec2-setup.sh my.domain  → 직접 정한 주소를 쓴다(DNS가 이 서버를 가리켜야 함)
 #
-# 하는 일: Java 21·nginx·certbot 설치, 메모리가 작으면 스왑 2GB, /opt/encore 폴더와 서비스 등록,
+# 하는 일: Java 21·nginx·certbot 설치, 메모리가 작으면 스왑 2GB, /opt/dalbit 폴더와 서비스 등록,
 #          nginx(HTTPS) → 127.0.0.1:8080 연결, Let's Encrypt 무료 인증서 발급(자동 갱신).
 # 앱 파일(app.jar)과 .env는 PC에서 deploy.ps1이 올린다.
 set -euo pipefail
@@ -33,24 +33,24 @@ if [ "$MEM_KB" -lt 2600000 ] && [ ! -f /swapfile ]; then
 fi
 
 echo "== 앱 사용자·폴더"
-id encore >/dev/null 2>&1 || useradd --system --home /opt/encore --shell /usr/sbin/nologin encore
-mkdir -p /opt/encore/data
-touch /opt/encore/.env
-chown -R encore:encore /opt/encore
-chmod 700 /opt/encore
-chmod 600 /opt/encore/.env
+id dalbit >/dev/null 2>&1 || useradd --system --home /opt/dalbit --shell /usr/sbin/nologin dalbit
+mkdir -p /opt/dalbit/data
+touch /opt/dalbit/.env
+chown -R dalbit:dalbit /opt/dalbit
+chmod 700 /opt/dalbit
+chmod 600 /opt/dalbit/.env
 
 echo "== 서비스 등록(서버가 꺼져도 자동으로 다시 켜짐)"
-cat > /etc/systemd/system/encore.service <<'UNIT'
+cat > /etc/systemd/system/dalbit.service <<'UNIT'
 [Unit]
-Description=Encore Alley backend
+Description=Dalbit Geori backend
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=encore
-WorkingDirectory=/opt/encore
-ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/encore/app.jar --spring.profiles.active=prod
+User=dalbit
+WorkingDirectory=/opt/dalbit
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/dalbit/app.jar --spring.profiles.active=prod
 Restart=always
 RestartSec=5
 SuccessExitStatus=143
@@ -60,10 +60,10 @@ Environment=TZ=Asia/Seoul
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable encore
+systemctl enable dalbit
 
 echo "== nginx: https://$DOMAIN → 127.0.0.1:8080"
-cat > /etc/nginx/sites-available/encore <<NGINX
+cat > /etc/nginx/sites-available/dalbit <<NGINX
 server {
     listen 80;
     server_name $DOMAIN;
@@ -79,7 +79,7 @@ server {
     }
 }
 NGINX
-ln -sf /etc/nginx/sites-available/encore /etc/nginx/sites-enabled/encore
+ln -sf /etc/nginx/sites-available/dalbit /etc/nginx/sites-enabled/dalbit
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
 systemctl reload nginx
@@ -90,4 +90,4 @@ certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-w
 echo
 echo "설치 끝. 서버 주소: https://$DOMAIN"
 echo "이제 PC에서 deploy.ps1로 앱과 .env를 올리세요."
-echo "$DOMAIN" > /opt/encore/DOMAIN
+echo "$DOMAIN" > /opt/dalbit/DOMAIN

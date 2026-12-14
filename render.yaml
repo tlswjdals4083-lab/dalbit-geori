@@ -1,5 +1,6 @@
 # Render 블루프린트: 대시보드 → New → Blueprint → 이 저장소를 고르면 아래대로 서버가 만들어진다.
 # sync: false 인 값(API 키·행정 계정)은 처음 만들 때 화면에서 직접 넣는다(이 파일에는 적지 않는다).
+# 서비스·DB 이름(encore-alley)은 옛 이름 그대로 둔다. 이름을 바꾸면 Render가 새 서버와 빈 DB를 만들기 때문(서버 주소는 화면에 안 보임)
 services:
   - type: web
     name: encore-alley
@@ -17,9 +18,9 @@ services:
         value: 0.0.0.0
       - key: SEED_DEMO
         value: "true"
-      # 화면(Vercel) 주소. 이 주소에서 온 POST만 받는다(다르면 403 "Invalid CORS request")
+      # 화면(Vercel) 주소. 이 주소에서 온 POST만 받는다(다르면 403 "Invalid CORS request"). 쉼표로 여러 개
       - key: CORS_ORIGIN
-        value: https://encore-alley.vercel.app
+        value: https://dalbit-geori.vercel.app,https://encore-alley.vercel.app
       - key: DEMO_LINKS
         value: "true"
       # 무료 PostgreSQL(아래 databases). 있으면 재배포해도 사진·메뉴·손님 기록이 남는다(BackendApplication이 JDBC 설정으로 바꿈)

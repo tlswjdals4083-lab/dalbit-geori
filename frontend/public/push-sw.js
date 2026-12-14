@@ -11,7 +11,7 @@ self.addEventListener('push', (event) => {
       body: d.body || '',
       icon: '/icon-192.png',
       badge: '/icon-192.png',
-      tag: d.url || 'encore',
+      tag: d.url || 'dalbit',
       renotify: true,
       data: { url: d.url || '/home' },
     }),

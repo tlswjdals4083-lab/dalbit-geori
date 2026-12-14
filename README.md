@@ -44,7 +44,7 @@ Windows 방화벽 창이 뜨면 Node.js를 허용해야 휴대폰에서 접속�
 | 상인(처음부터 시험) | 가게 코드 `test-01` ~ `test-05`: 약관 동의, 사업자 확인, 가게 설정이 안 된 빈 가게 |
 | 행정 | http://localhost:5173/admin  계정은 `.env`의 `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD` (없으면 기본 시연 계정) |
 
-개발용 로그인 정보는 `backend/src/main/java/kr/encore/alley/service/DemoSeeder.java` 맨 위 주석에 있습니다. 배포 전에 반드시 바꿉니다.
+개발용 로그인 정보는 `backend/src/main/java/kr/dalbit/geori/service/DemoSeeder.java` 맨 위 주석에 있습니다. 배포 전에 반드시 바꿉니다.
 
 ### 시연 순서
 
