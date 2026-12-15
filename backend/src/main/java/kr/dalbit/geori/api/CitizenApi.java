@@ -34,6 +34,7 @@ public class CitizenApi {
   private final SubwayRouteService subway;
   private final LastTrainService lastTrains;
   private final PushSubRepo pushSubs;
+  private final BookingRepo bookings;
   private final AreaService area;
   /** 시연 때만 가게 QR 값을 손님 화면에 내려 "QR 찍기(시연)" 버튼을 쓴다. 실제 운영에선 가게에 가서 찍어야 한다. */
   @org.springframework.beans.factory.annotation.Value("${app.demo-links:true}")
@@ -41,8 +42,9 @@ public class CitizenApi {
 
   public CitizenApi(EventService events, SeatService seats, RecommendService recs, ConsentService consents,
       StationRepo stations, StoreRepo stores, StoreDayRepo days, TripRepo trips, HoldRepo holds,
-      QueueRepo queue, ActivityRepo acts, MenuRepo menus, ReviewRepo reviews, WalkRouteService walkRoutes, SeoulDataService seoul, StationStatRepo stationStats, SubwayRouteService subway, LastTrainService lastTrains, PushSubRepo pushSubs, AreaService area) {
+      QueueRepo queue, ActivityRepo acts, MenuRepo menus, ReviewRepo reviews, WalkRouteService walkRoutes, SeoulDataService seoul, StationStatRepo stationStats, SubwayRouteService subway, LastTrainService lastTrains, PushSubRepo pushSubs, BookingRepo bookings, AreaService area) {
     this.pushSubs = pushSubs;
+    this.bookings = bookings;
     this.area = area;
     this.subway = subway;
     this.lastTrains = lastTrains;
@@ -102,6 +104,7 @@ public class CitizenApi {
     queue.deleteByDeviceId(d);
     acts.deleteByDeviceId(d);
     reviews.deleteByDeviceId(d);
+    bookings.deleteByDeviceId(d);
     pushSubs.deleteByDeviceId(d);
     consents.withdrawCitizen(d);
     return Map.of("ok", true);

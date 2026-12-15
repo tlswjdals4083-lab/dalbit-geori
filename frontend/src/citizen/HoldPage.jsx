@@ -12,12 +12,18 @@ function Review({ h, onDone }) {
   const [rating, setRating] = useState(0)
   const [text, setText] = useState('')
   const [error, setError] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
   async function submit() {
+    if (submitting || !rating) return
+    setSubmitting(true)
+    setError(null)
     try {
       await citizen.post(`/holds/${h.holdId}/review`, { rating, text })
       onDone()
     } catch (e) {
       setError(e.message)
+    } finally {
+      setSubmitting(false)
     }
   }
   if (h.reviewed) return <p className="note">리뷰를 남겼어요. 고마워요.</p>
@@ -31,7 +37,7 @@ function Review({ h, onDone }) {
       </div>
       <textarea className="field" style={{ height: 80, padding: 10 }} maxLength={200} placeholder="한 줄이면 충분해요" value={text} onChange={(e) => setText(e.target.value)} />
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn ghost" disabled={!rating} onClick={submit}>리뷰 남기기</button>
+      <button className="btn ghost" disabled={!rating || submitting} onClick={submit}>{submitting ? '남기는 중...' : '리뷰 남기기'}</button>
     </div>
   )
 }
@@ -77,8 +83,13 @@ export default function HoldPage() {
 
   async function cancel() {
     if (!window.confirm('맡아 둔 자리를 풀까요? 다른 사람에게 바로 넘어가요.')) return
-    await citizen.del(`/holds/${h.holdId}`)
-    nav('/home', { replace: true })
+    setError(null)
+    try {
+      await citizen.del(`/holds/${h.holdId}`)
+      nav('/home', { replace: true })
+    } catch (e) {
+      setError(e.message)
+    }
   }
 
   if (!h && loadError?.code === 'HOLD_NOT_FOUND') {

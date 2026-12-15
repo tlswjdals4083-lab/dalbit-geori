@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import { citizen } from '../api.js'
 import { CongestionLayer, CongestionLegend, useCongestion } from './Congestion.jsx'
+export { useMyPosition } from './location.js'
 
 /** 내가 고른 집 방향과 동선(없으면 null) */
 export function useTrip(ev) {
@@ -31,24 +32,6 @@ export function meters(a, b) {
 
 /** 걸어서 몇 분: 직선 거리에 골목 굽이 1.3배, 분당 67m */
 export const walkMin = (m) => Math.max(1, Math.ceil((m * 1.3) / 67))
-
-/**
- * 현위치. GPS는 https에서만 되므로 http(같은 Wi-Fi 시연)에서는 행사장을 출발점으로 쓴다.
- * 위치는 이 휴대폰 안에서만 쓰고 서버로 보내지 않는다.
- */
-export function useMyPosition(fallback) {
-  const [pos, setPos] = useState(null)
-  useEffect(() => {
-    if (!window.isSecureContext || !navigator.geolocation) return
-    const id = navigator.geolocation.watchPosition(
-      (p) => setPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => setPos(null),
-      { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 },
-    )
-    return () => navigator.geolocation.clearWatch(id)
-  }, [])
-  return pos ? { ...pos, label: '현위치', live: true } : fallback ? { ...fallback, label: '행사장', live: false } : null
-}
 
 /**
  * 가는 길 구간. 고른 동선(추천: 덜 붐비는 역까지 걸어서, 가장 빠른: 가장 가까운 역)에 맞춰
@@ -227,7 +210,15 @@ export function RouteSummary({ route, start }) {
       {route.midway && <b>{route.board?.name}역에서 타고 가다 {route.midway.name}역에서 내려 걸어서 {route.legs[2].min}분</b>}
       {route.midway && <span>다 드시고 {route.midway.name}역에서 다시 타면 지하철 기본요금이 한 번 더 들어요</span>}
       {kind && !route.nearHome && !route.midway && <span>나올 때 {kind}, 역까지 걸어서 {route.legs[1].min}분</span>}
-      {start && !start.live && <span className="sub">위치 권한이 없어 행사장 기준이에요</span>}
+      {start && !start.live && (
+        <span className="sub">
+          {start.locStatus === 'insecure'
+            ? 'https 주소가 아니라 행사장 기준이에요'
+            : start.locStatus === 'timeout' || start.locStatus === 'unavailable'
+              ? '현재 위치를 찾지 못해 행사장 기준이에요'
+              : '위치 권한이 없어 행사장 기준이에요'}
+        </span>
+      )}
       {subway?.segments && (
         <span>지하철 {subway.segments.map((s) => s.line).join(' → ')}, {subway.stops}정거장{subway.transfers ? `, ${subway.segments.slice(1).map((s) => s.stations[0]).join('·')}에서 환승` : ''}</span>
       )}

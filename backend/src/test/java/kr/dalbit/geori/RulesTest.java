@@ -175,4 +175,12 @@ class RulesTest {
     assertEquals("jdbc:postgresql://h:6543/d", BackendApplication.jdbcFromDatabaseUrl("postgres://u:p@h:6543/d").get("spring.datasource.url"));
     assertTrue(BackendApplication.jdbcFromDatabaseUrl(null).isEmpty());
   }
+
+  @Test
+  void seoulCoordValidatesAndFixesSwappedLatLng() {
+    assertArrayEquals(new double[] {37.5665, 126.978}, kr.dalbit.geori.api.SeoulEventsApi.seoulCoord(37.5665, 126.978));
+    assertArrayEquals(new double[] {37.5665, 126.978}, kr.dalbit.geori.api.SeoulEventsApi.seoulCoord(126.978, 37.5665));
+    assertNull(kr.dalbit.geori.api.SeoulEventsApi.seoulCoord(0.0, 0.0));
+    assertNull(kr.dalbit.geori.api.SeoulEventsApi.seoulCoord(null, 126.978));
+  }
 }

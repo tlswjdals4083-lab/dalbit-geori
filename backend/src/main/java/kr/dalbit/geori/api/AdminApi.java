@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 행정 API (A1~A15). MVP는 로그인 토큰을 서버 메모리에 8시간 보관한다(재시작하면 다시 로그인). 배포 전에 JWT로 바꾼다.
+ * 행정 API (A1~A15). 로그인 토큰은 HMAC-SHA256 서명 토큰(8시간 유효)을 사용한다.
  */
 @RestController
 @RequestMapping("/api/v1/admin")

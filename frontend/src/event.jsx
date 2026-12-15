@@ -9,9 +9,12 @@ import { IconHome, IconSeat, IconTicket, IconTrain } from './icons.jsx'
 const EventContext = createContext(null)
 
 export function EventProvider({ children }) {
+  const { pathname } = useLocation()
   const [joined, setJoinedState] = useState(() => joinedStore.get())
   const id = joined?.type === 'registered' ? joined.eventId : null
-  const [ev, error] = usePoll(() => citizen.get(id ? `/events/current?eventId=${id}` : '/events/current'), 2000, [id])
+  // 상인·행정 화면은 자체 API로 행사 시각을 받으므로 시민용 2초 폴링을 생략한다
+  const pollMs = pathname.startsWith('/admin') || pathname.startsWith('/m/') || pathname === '/owner' ? 0 : 2000
+  const [ev, error] = usePoll(() => citizen.get(id ? `/events/current?eventId=${id}` : '/events/current'), pollMs, [id])
   const setJoined = (j) => { joinedStore.set(j); setJoinedState(j) }
   // 서버 DB가 다시 만들어지면(무료 서버 재배포) 기억해 둔 행사가 없어지거나 번호가 다른 행사로 바뀐다 → 다시 고르게 한다
   const stale = id && ((error?.code === 'EVENT_NOT_FOUND') || (ev && ev.eventId === id && joined.name && ev.name !== joined.name))

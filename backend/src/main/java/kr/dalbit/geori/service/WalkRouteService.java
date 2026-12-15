@@ -22,6 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class WalkRouteService {
   private static final Logger log = LoggerFactory.getLogger(WalkRouteService.class);
+  static final int MAX_CACHE = 5_000;
+  static final String FALLBACK_SOURCE = "직선 추정";
 
   public record Path(List<double[]> points, int meters, int minutes, String source) {}
 
@@ -40,15 +42,29 @@ public class WalkRouteService {
     return json.readValue(body, Map.class);
   }
 
+  static String cacheKey(double fromLat, double fromLng, double toLat, double toLng) {
+    return String.format(Locale.ROOT, "%.5f,%.5f>%.5f,%.5f", fromLat, fromLng, toLat, toLng);
+  }
+
   public Path walk(double fromLat, double fromLng, double toLat, double toLng) {
-    String key = String.format("%.5f,%.5f>%.5f,%.5f", fromLat, fromLng, toLat, toLng);
-    return cache.computeIfAbsent(key, k -> {
-      if (!tmapKey.isEmpty()) {
-        try { return tmap(fromLat, fromLng, toLat, toLng); } catch (Exception e) { log.warn("T map 경로 실패: {}", e.getMessage()); }
-      }
-      try { return osm(fromLat, fromLng, toLat, toLng); } catch (Exception e) { log.warn("OSM 경로 실패: {}", e.getMessage()); }
-      return straight(fromLat, fromLng, toLat, toLng);
-    });
+    String key = cacheKey(fromLat, fromLng, toLat, toLng);
+    Path cached = cache.get(key);
+    if (cached != null) return cached;
+    Path computed = compute(fromLat, fromLng, toLat, toLng);
+    // 외부 경로 일시 장애로 나온 직선 폴백은 캐시하지 않아 복구 후 바로 실제 경로를 받는다
+    if (!FALLBACK_SOURCE.equals(computed.source())) {
+      if (cache.size() >= MAX_CACHE) cache.clear();
+      cache.put(key, computed);
+    }
+    return computed;
+  }
+
+  private Path compute(double fromLat, double fromLng, double toLat, double toLng) {
+    if (!tmapKey.isEmpty()) {
+      try { return tmap(fromLat, fromLng, toLat, toLng); } catch (Exception e) { log.warn("T map 경로 실패: {}", e.getMessage()); }
+    }
+    try { return osm(fromLat, fromLng, toLat, toLng); } catch (Exception e) { log.warn("OSM 경로 실패: {}", e.getMessage()); }
+    return straight(fromLat, fromLng, toLat, toLng);
   }
 
   @SuppressWarnings("unchecked")
@@ -99,7 +115,7 @@ public class WalkRouteService {
 
   private Path straight(double fLat, double fLng, double tLat, double tLng) {
     double m = Util.meters(fLat, fLng, tLat, tLng) * 1.3;
-    return new Path(List.of(new double[] {fLat, fLng}, new double[] {tLat, tLng}), (int) Math.round(m), minutes(m), "직선 추정");
+    return new Path(List.of(new double[] {fLat, fLng}, new double[] {tLat, tLng}), (int) Math.round(m), minutes(m), FALLBACK_SOURCE);
   }
 
   /** 분당 67m(시속 4km) */

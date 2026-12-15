@@ -84,8 +84,9 @@ public class SeoulEventsApi {
           m.put("end", end.toString());
           m.put("dateText", s(r.get("DATE")));
           m.put("time", s(r.get("PRO_TIME")));
-          m.put("lat", num(r.get("LAT")));
-          m.put("lng", num(r.get("LOT")));
+          double[] coord = seoulCoord(num(r.get("LAT")), num(r.get("LOT")));
+          m.put("lat", coord == null ? null : coord[0]);
+          m.put("lng", coord == null ? null : coord[1]);
           m.put("free", "무료".equals(s(r.get("IS_FREE"))));
           m.put("fee", s(r.get("USE_FEE")));
           m.put("image", s(r.get("MAIN_IMG")));
@@ -117,6 +118,22 @@ public class SeoulEventsApi {
 
   static Double num(Object o) {
     try { return Double.valueOf(s(o)); } catch (Exception e) { return null; }
+  }
+
+  /** 서울권 좌표 검증(위도 36.8~38.2, 경도 126.2~127.8). LAT/LOT이 뒤바뀐 행은 자동 보정한다. */
+  public static double[] seoulCoord(Double lat, Double lng) {
+    if (lat == null || lng == null) return null;
+    if (isSeoulLat(lat) && isSeoulLng(lng)) return new double[] {lat, lng};
+    if (isSeoulLat(lng) && isSeoulLng(lat)) return new double[] {lng, lat};
+    return null;
+  }
+
+  private static boolean isSeoulLat(double v) {
+    return v >= 36.8 && v <= 38.2;
+  }
+
+  private static boolean isSeoulLng(double v) {
+    return v >= 126.2 && v <= 127.8;
   }
 
   static LocalDate date(Object o) {

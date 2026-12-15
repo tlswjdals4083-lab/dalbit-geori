@@ -96,20 +96,45 @@ export const admin = {
   },
 }
 
-/** fn을 바로 한 번, 그 뒤 ms마다 다시 부른다. */
+/**
+ * fn을 바로 한 번, 그 뒤 ms마다 다시 부른다.
+ * - ms <= 0이면 폴링하지 않는다.
+ * - 이전 요청이 끝나기 전에 중복 호출하지 않고, 탭이 백그라운드에 있으면 멈췄다가 돌아올 때 즉시 1회 갱신한다.
+ */
 export function usePoll(fn, ms, deps = []) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const fnRef = useRef(fn)
   fnRef.current = fn
   useEffect(() => {
+    if (!ms || ms <= 0) return
     let alive = true
-    const run = () => fnRef.current().then((d) => { if (alive) { setData(d); setError(null) } }, (e) => { if (alive) setError(e) })
+    let inFlight = false
+    const run = () => {
+      if (!alive || inFlight) return
+      inFlight = true
+      fnRef.current().then(
+        (d) => { if (alive) { setData(d); setError(null) } },
+        (e) => { if (alive) setError(e) },
+      ).finally(() => { inFlight = false })
+    }
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      run()
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') run()
+    }
     run()
-    const t = setInterval(run, ms)
-    return () => { alive = false; clearInterval(t) }
+    const t = setInterval(tick, ms)
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      alive = false
+      clearInterval(t)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps)
+  }, [ms, ...deps])
   return [data, error, setData]
 }
 
