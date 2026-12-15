@@ -100,7 +100,7 @@ function EventHome() {
       {ev && (
         <div style={{ padding: '0 20px 10px' }} className="stack">
           <AreaMap center={[ev.venueLat, ev.venueLng]} venueName={ev.venue} area={area} me={me} />
-          {!ev.ended && <LeaveCard area={area} />}
+          {!ev.ended && !upcoming && <LeaveCard area={area} />}
         </div>
       )}
 

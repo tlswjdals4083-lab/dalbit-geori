@@ -26,12 +26,12 @@ export function Stars({ rating, count }) {
 }
 
 /** 행사 전용 혜택 띠 */
-export function BenefitLine({ text }) {
+export function BenefitLine({ text, when = '오늘만' }) {
   if (!text) return null
   return (
     <span className="benefitline">
       <IconGift size={15} />
-      <b>오늘만</b>
+      <b>{when}</b>
       <span>{text}</span>
     </span>
   )
@@ -88,7 +88,7 @@ export function StoreRow({ s, pre }) {
           <WaitBadge s={s} />
           <span style={{ fontSize: 14, fontWeight: 700 }}>1인 {won(s.avgPrice)}</span>
         </span>
-        <BenefitLine text={s.benefit} />
+        <BenefitLine text={s.benefit} when={s.status === 'reserve' ? '행사 날' : undefined} />
         {s.status === 'reserve' && pre && <ReserveBox s={s} eventId={pre.eventId} booking={pre.bookings?.find((b) => b.storeId === s.storeId)} onChange={pre.reload} />}
         <PerkLine text={s.perk} />
         <WaitTipLine t={s.waitTip} />
