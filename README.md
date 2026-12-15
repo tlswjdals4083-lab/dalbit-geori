@@ -2,7 +2,7 @@
 
 대형 행사가 끝난 뒤, 각자 집에 가는 길 위에서 빈자리가 있는 골목 가게를 알려 주는 서비스입니다. 한 가게를 보는 사람 수는 남은 테이블 수만큼으로 묶어서 한곳에 몰리지 않게 합니다.
 
-- `backend/` Spring Boot 4.1 (Java 21), 개발 중에는 H2 파일 DB
+- `backend/` Spring Boot 4.1 (Java 21), 개발 중에는 H2 파일 DB, 운영은 PostgreSQL 16 (Docker)
 - `frontend/` React 19 + Vite, 지도는 Leaflet(OpenStreetMap)
 
 ## 실행
@@ -64,11 +64,12 @@ Windows 방화벽 창이 뜨면 Node.js를 허용해야 휴대폰에서 접속�
 
 ## 배포 및 CI/CD
 
+운영 환경은 **Ubuntu 미니PC (Docker: Spring Boot + PostgreSQL 16, DuckDNS + Caddy HTTPS)** 백엔드(`https://dalbit.ser5tack.duckdns.org`)와 **Vercel (화면, PWA)** 프론트엔드(`https://dalbit-geori.vercel.app`)로 구성되어 있습니다. 자세한 배포·운영 순서는 [DEPLOY.md](DEPLOY.md)에 있습니다.
+
 - **CI (GitHub Actions, `.github/workflows/ci.yml`)**: `main` push 및 PR마다 백엔드 단위 테스트·JAR 빌드, 프론트엔드 린트·빌드, H2 인메모리 E2E, **PostgreSQL 16 + `prod` 프로파일 통합 테스트**, **Docker 이미지 빌드 검증**, **CD 스크립트 검증**을 수행합니다.
-- **CD (Ubuntu 미니PC Pull 기반 자동 배포, `deploy/minipc/`)**: Public 저장소 보안을 위해 Self-hosted Runner나 외부 SSH 키를 쓰지 않고, 미니PC의 `systemd timer`(`dalbit-deploy.timer`)가 2분마다 GitHub REST API로 `main` 최신 커밋의 CI 통과 여부를 확인해 백엔드 변경 시에만 Docker 이미지를 빌드·교체합니다. Health Check 실패 시 직전 정상 이미지로 자동 롤백하며, PostgreSQL 컨테이너와 `.env`·`compose.yaml`은 보존됩니다. 자세한 설치·운영 방법은 [deploy/minipc/README.md](deploy/minipc/README.md)와 [DEPLOY.md](DEPLOY.md)에 있습니다.
+- **CD (Ubuntu 미니PC Pull 기반 자동 배포, `deploy/minipc/`)**: Public 저장소 보안을 위해 Self-hosted Runner나 외부 SSH 키를 쓰지 않고, 미니PC의 `systemd timer`(`dalbit-deploy.timer`)가 2분마다 GitHub REST API로 `main` 최신 커밋의 CI 통과 여부를 확인해 백엔드 변경 시에만 Docker 이미지를 빌드·교체합니다. Health Check 실패 시 직전 정상 이미지로 자동 롤백하며, PostgreSQL 컨테이너와 `.env`·`compose.yaml`은 보존됩니다. 자세한 설치·운영 방법은 [deploy/minipc/README.md](deploy/minipc/README.md)를 참고하세요.
+- 프론트엔드는 상대 경로(`/api/v1/...`)로 요청하며, `frontend/vercel.json`의 Rewrite를 통해 신규 미니PC 백엔드로 전달됩니다. `main`에 push하면 Vercel이 자동으로 다시 배포됩니다.
+- 백엔드 이미지는 `backend/Dockerfile`을 사용하며, 서울시 역 정보·막차 시간표는 `backend/seed/`에 받아 둔 파일을 함께 넣습니다(기존 Render 백업 설정은 `render.yaml`, AWS EC2 스크립트는 `deploy/`).
+- 배포 서버(`application-prod.properties`)에서는 H2 콘솔이 꺼지고, 시연용 사장님 링크(`demo-store-*`, `test-0*`)는 운영 환경변수의 `DEMO_LINKS=true`일 때만 열립니다.
 
-Render(무료·Docker) + Vercel(화면, PWA) 및 AWS EC2(`deploy/`) 배포 안내도 [DEPLOY.md](DEPLOY.md)에 함께 정리되어 있습니다.
-
-배포 서버(`application-prod.properties`)에서는 H2 콘솔이 꺼지고, 시연용 사장님 링크(`demo-store-*`, `test-0*`)는 `.env`의 `DEMO_LINKS=true`일 때만 열립니다. 행정 비밀번호는 10자 이상이어야 배포 스크립트가 진행됩니다.
-
-정식 운영 전에 더 할 것: DB를 PostgreSQL 16으로 운영(`DATABASE_URL` 또는 `DB_URL`·`DB_USER`·`DB_PASSWORD`, `DDL_AUTO=validate`), 시연 데이터 끄기(`SEED_DEMO=false`), 시연 상인 링크 끄기(`DEMO_LINKS=false`), 개인정보 처리방침 법률 검토.
+정식 운영 전에 더 할 것: 시연 데이터 끄기(`SEED_DEMO=false`), 시연 상인 링크 끄기(`DEMO_LINKS=false`), `DDL_AUTO=validate` 전환, 관리자 비밀번호 10자 이상 강화, 개인정보 처리방침 법률 검토.
