@@ -95,6 +95,11 @@ export default function HoldPage() {
   if (!h && loadError?.code === 'HOLD_NOT_FOUND') {
     return (
       <Phone tabs>
+        <header className="topbar">
+          <button className="iconbtn" aria-label="뒤로" onClick={() => nav('/home')}><IconBack /></button>
+          <h1 style={{ fontSize: 18 }}>내 자리</h1>
+          <span style={{ width: 40 }} />
+        </header>
         <main className="pad stack" style={{ '--gap': '12px' }}>
           <h1 style={{ fontSize: 22 }}>맡아 둔 자리가 없어요</h1>
           <p className="sub">{code ? '가게 QR은 자리를 맡은 휴대폰으로 찍어 주세요.' : '가게를 골라 자리를 맡아 보세요.'}</p>

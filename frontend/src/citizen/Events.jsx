@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { citizen } from '../api.js'
+import { citizen, role } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
-import { IconPin, IconTicket } from '../icons.jsx'
+import { IconBack, IconPin, IconTicket } from '../icons.jsx'
 import { clock, dist } from './parts.jsx'
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
 import { FlyOnce, LocationNotice, MapRef, MeMarker, distM } from './Area.jsx'
@@ -78,7 +78,9 @@ export default function Events() {
   return (
     <Phone tabs>
       <header className="homebar" style={{ paddingBottom: 6 }}>
-        <span className="stack" style={{ '--gap': '2px' }}>
+        {/* 역할을 기억해 두면 첫 화면이 곧바로 여기로 돌려보내므로 지우고 나간다 */}
+        <button className="iconbtn barback" aria-label="뒤로" onClick={() => { role.set(null); nav('/') }}><IconBack /></button>
+        <span className="stack" style={{ '--gap': '2px', flex: 1 }}>
           <h1 style={{ fontSize: 22 }}>어느 행사에 왔어요?</h1>
           <span className="small sub">고른 행사장 주변 1~2정거장의 식당과 인파를 보여 드려요</span>
         </span>

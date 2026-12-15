@@ -38,6 +38,7 @@ export default function Owner() {
         <p className="note small">문자로 받은 링크를 누르면 코드 없이 바로 들어와요. 코드가 없으면 상인회나 구청 야간경제팀에 참여를 신청해 주세요.</p>
         <span style={{ flex: 1 }} />
         <button className="btn" type="submit" disabled={!code.trim()}>들어가기</button>
+        {role.token() && <button className="btn ghost" type="button" onClick={() => nav(`/m/${role.token()}`, { replace: true })}>보던 가게로 돌아가기</button>}
       </form>
     </Phone>
   )

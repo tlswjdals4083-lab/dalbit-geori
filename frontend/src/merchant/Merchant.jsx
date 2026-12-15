@@ -78,6 +78,12 @@ function useLeave() {
   return () => { role.setToken(null); role.set(null); nav('/owner', { replace: true }) }
 }
 
+/** 영업 중 화면에서 뒤로: 가게 코드는 기억해 둬서 코드 화면에서 바로 돌아올 수 있다. */
+function useExit() {
+  const nav = useNavigate()
+  return () => { role.set(null); nav('/owner') }
+}
+
 /** 사장님 → 손님 화면으로 바꾸기 */
 function SwitchRole() {
   const nav = useNavigate()
@@ -295,6 +301,7 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
 
 // M2 행사 당일 1탭 + M3 영업 중
 function Today({ api, onSetup, version = 0 }) {
+  const exit = useExit()
   const [today, , setToday] = usePoll(() => api.get('/today'), 30000, [api, version])
   const [free, setFree] = useState(null)
   const [pre, setPre] = useState(null)
@@ -325,7 +332,7 @@ function Today({ api, onSetup, version = 0 }) {
   return (
     <Phone clock={today.sim}>
       <header className="pad stack divider" style={{ '--gap': '8px' }}>
-        <Brand onBack={editing ? () => setEditing(false) : undefined} backLabel="영업 화면으로" />
+        <Brand onBack={editing ? () => setEditing(false) : exit} backLabel={editing ? '영업 화면으로' : '뒤로'} />
         <p className="small sub">{today.eventName}, {today.ended ? '행사 끝남' : `${today.scheduledEnd} 종료 예정`}</p>
         <h1 style={{ fontSize: 24, lineHeight: 1.4 }}>{today.ended ? <>행사가 끝났어요<br />지금 손님 받으세요?</> : <>오늘 행사 끝나고<br />손님 받으세요?</>}</h1>
       </header>
@@ -359,15 +366,21 @@ function Today({ api, onSetup, version = 0 }) {
 }
 
 function Live({ api, onChangeReply, onSetup }) {
+  const exit = useExit()
   const [live, , setLive] = usePoll(() => api.get('/live'), 5000, [api])
   const update = async (body) => setLive(await api.post('/live', body))
   if (!live) return <Phone clock={false}><main className="pad sub">불러오는 중이에요</main></Phone>
 
   return (
     <Phone clock={live.sim}>
-      <header className="pad stack divider" style={{ '--gap': '6px', paddingTop: 24 }}>
-        <span className="sub" style={{ fontSize: 14 }}>{live.storeName}, {live.paused ? `${live.pausedUntil}까지 웨이팅만 받는 중` : '지금 손님 안내 중'}</span>
-        {live.eventName && <span className="small sub">{live.eventName} 손님</span>}
+      <header className="pad stack divider" style={{ '--gap': '8px', paddingTop: 16 }}>
+        <div className="row" style={{ justifyContent: 'flex-start', gap: 0 }}>
+          <button className="iconbtn barback" aria-label="뒤로" onClick={exit}><IconBack /></button>
+          <span className="stack" style={{ '--gap': '2px' }}>
+            <span className="sub" style={{ fontSize: 14 }}>{live.storeName}, {live.paused ? `${live.pausedUntil}까지 웨이팅만 받는 중` : '지금 손님 안내 중'}</span>
+            {live.eventName && <span className="small sub">{live.eventName} 손님</span>}
+          </span>
+        </div>
         <div className="row">
           {live.paused ? (
             <span className="stack" style={{ '--gap': '2px' }}>

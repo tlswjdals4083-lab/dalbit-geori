@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { citizen, role, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
-import { IconAlert, IconSun, IconTrain } from '../icons.jsx'
+import { IconAlert, IconBack, IconSun, IconTrain } from '../icons.jsx'
 import { StoreRow, clock } from './parts.jsx'
 import { KEYWORDS } from '../merchant/StoreInfo.jsx'
 import { AreaMap, LeaveCard, groupByStop, hopLabel } from './Area.jsx'
@@ -78,7 +78,8 @@ function EventHome() {
   return (
     <Phone tabs>
       <header className="homebar">
-        <span className="stack" style={{ '--gap': '2px', minWidth: 0 }}>
+        <button className="iconbtn barback" aria-label="뒤로" onClick={() => nav('/events')}><IconBack /></button>
+        <span className="stack" style={{ '--gap': '2px', minWidth: 0, flex: 1 }}>
           <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>달빛거리</span>
           <Link to="/events" className="small" style={{ color: 'var(--ink)' }}>{ev?.name ?? joined.name} <u>바꾸기</u></Link>
         </span>
@@ -175,6 +176,7 @@ function EventHome() {
 
 /** 서울 행사(등록 안 됨): 행사장 주변 인파와 등록 가게를 보기만 한다 */
 function SeoulHome({ joined }) {
+  const nav = useNavigate()
   const q = `lat=${joined.lat}&lng=${joined.lng}`
   const [area, areaErr] = usePoll(() => citizen.get(`/places/area?${q}`), 60000, [q])
   const [list, listErr] = usePoll(() => citizen.get(`/places/stores?${q}`), 60000, [q])
@@ -183,7 +185,8 @@ function SeoulHome({ joined }) {
   return (
     <Phone tabs>
       <header className="homebar">
-        <span className="stack" style={{ '--gap': '2px', minWidth: 0 }}>
+        <button className="iconbtn barback" aria-label="뒤로" onClick={() => nav('/events')}><IconBack /></button>
+        <span className="stack" style={{ '--gap': '2px', minWidth: 0, flex: 1 }}>
           <span className="sign" style={{ fontSize: 22, color: 'var(--tarp)' }}>달빛거리</span>
           <Link to="/events" className="small clamp2" style={{ color: 'var(--ink)' }}>{joined.title} <u>바꾸기</u></Link>
         </span>
