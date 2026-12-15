@@ -1,5 +1,5 @@
 # push·PR마다:
-# 1) check: 백엔드 단위 테스트·JAR 빌드, 프론트엔드 린트·빌드, 기존 H2 인메모리 DB E2E
+# 1) check: 백엔드 단위 테스트·JAR 빌드, 프론트엔드 린트·빌드, H2 인메모리 DB E2E(핵심 흐름 + 크롬으로 행정 화면)
 # 2) postgres-e2e: PostgreSQL 16 + prod 프로파일(CORS·H2콘솔 차단·실 DB) 기반 E2E 통합 테스트
 # 3) docker-build: backend/Dockerfile 실제 이미지 빌드 검증
 # 4) cd-scripts: deploy/minipc Pull CD 스크립트 문법(bash -n)·ShellCheck·격리 시나리오 테스트
@@ -47,7 +47,7 @@ jobs:
           npm run lint
           npm run build
 
-      - name: H2 인메모리 DB 기반 핵심 흐름 E2E 확인
+      - name: H2 인메모리 DB 기반 핵심 흐름·행정 화면 E2E 확인
         working-directory: backend
         env:
           # CI 전용 시험 계정(실제 서버 계정과 무관)
@@ -61,6 +61,13 @@ jobs:
           PID=$!
           trap 'kill $PID 2>/dev/null || true' EXIT
           API=http://127.0.0.1:8080/api/v1 ADMIN_ID=ci-admin ADMIN_PW=ci-only-password node ../tests/e2e/flows.mjs || (tail -80 server.log; exit 1)
+
+          # 행정 화면: 같은 서버에 빌드한 화면을 붙여 크롬(러너에 들어 있음)으로 연다. 단계가 끝나면 서버가 꺼지므로 여기서 이어서 한다
+          cd ../frontend
+          npm i --no-save --no-audit --no-fund playwright-core@1
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:4173
+          APP=http://127.0.0.1:4173 ADMIN_ID=ci-admin ADMIN_PW=ci-only-password node ../tests/e2e/admin-screen.mjs || (cat preview.log; tail -40 ../backend/server.log; exit 1)
 
   postgres-e2e:
     runs-on: ubuntu-latest
