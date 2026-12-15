@@ -105,3 +105,26 @@ powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1 -Server <탄력적IP>
 
 EC2는 Ubuntu 24.04, t3.small, 보안 그룹 22·80·443, 탄력적 IP를 쓰고, `.env.production`에 값을 채운 뒤 실행합니다.
 옮긴 뒤에는 `frontend/vercel.json`의 서버 주소가 스크립트로 `https://<IP>.sslip.io`로 바뀝니다.
+
+---
+
+## Ubuntu 미니PC 운영 및 Pull 기반 자동 배포 (CI/CD)
+
+Ubuntu 미니PC(`ser5-server`)에서 Docker Compose(`dalbit-backend` + `dalbit-postgres` PostgreSQL 16) + Caddy HTTPS(`https://dalbit.ser5tack.duckdns.org`)로 운영하는 환경은 **Pull 기반 자동 배포**를 사용합니다.
+
+```text
+GitHub main push ──▶ GitHub Actions CI (H2 E2E + PostgreSQL 16 prod E2E + Docker build + CD check)
+                                                      ▲
+Ubuntu 미니PC systemd timer (2분 주기) ──GitHub REST API (ETag)──┘
+  └─ CI 성공 + backend/ 변경 확인 → 격리된 repo에서 빌드 → dalbit-backend만 교체
+     → 내부(127.0.0.1:18082) & 외부 HTTPS Health Check → 실패 시 자동 롤백
+```
+
+- **보안 원칙**: Public 저장소용 Self-hosted Runner 미사용, 외부 SSH 포트 추가 개방 없음, GitHub에 미니PC SSH 키 미등록.
+- **기존 환경 보존**: `/home/deploy/services/dalbit-geori`의 `.env`, `compose.yaml`, PostgreSQL·`backend-data` 볼륨, Caddy, 타 서비스(마인크래프트 등)에 영향을 주지 않습니다.
+- **설치 및 상세 운영 명령어**: [deploy/minipc/README.md](deploy/minipc/README.md) 참고.
+  - 최초 설치(+ DB 안전 백업): `sudo bash deploy/minipc/install.sh`
+  - 수동 검증 후 2분 타이머 활성화: `sudo systemctl enable --now dalbit-deploy.timer`
+  - 자동 배포 중지: `sudo systemctl disable --now dalbit-deploy.timer`
+  - 수동 롤백: `sudo -u deploy /home/deploy/dalbit-cd/bin/rollback.sh`
+

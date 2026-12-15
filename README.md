@@ -62,10 +62,13 @@ Windows 방화벽 창이 뜨면 Node.js를 허용해야 휴대폰에서 접속�
 - 시연값: 막차 시각, 탑승 시간, 가게(이름은 가상), 동선 두 가지(ODsay 연결 전 계산)
 - 아직 연결 안 함: 서울 실시간 도시데이터(종료 자동 감지), 막차 API, ODsay, 웹 푸시. 지금은 화면이 몇 초마다 다시 물어보는 방식입니다.
 
-## 배포
+## 배포 및 CI/CD
 
-Render(서버, 무료·Docker) + Vercel(화면, PWA) 배포 순서는 [DEPLOY.md](DEPLOY.md)에 있습니다. GitHub에 push하면 둘 다 자동으로 다시 배포됩니다. 서버 설정은 저장소 루트의 `render.yaml`, 이미지는 `backend/Dockerfile`이고, 서울시 역 정보·막차 시간표는 `backend/seed/`에 받아 둔 파일을 함께 넣습니다(AWS EC2용 스크립트는 `deploy/`).
+- **CI (GitHub Actions, `.github/workflows/ci.yml`)**: `main` push 및 PR마다 백엔드 단위 테스트·JAR 빌드, 프론트엔드 린트·빌드, H2 인메모리 E2E, **PostgreSQL 16 + `prod` 프로파일 통합 테스트**, **Docker 이미지 빌드 검증**, **CD 스크립트 검증**을 수행합니다.
+- **CD (Ubuntu 미니PC Pull 기반 자동 배포, `deploy/minipc/`)**: Public 저장소 보안을 위해 Self-hosted Runner나 외부 SSH 키를 쓰지 않고, 미니PC의 `systemd timer`(`dalbit-deploy.timer`)가 2분마다 GitHub REST API로 `main` 최신 커밋의 CI 통과 여부를 확인해 백엔드 변경 시에만 Docker 이미지를 빌드·교체합니다. Health Check 실패 시 직전 정상 이미지로 자동 롤백하며, PostgreSQL 컨테이너와 `.env`·`compose.yaml`은 보존됩니다. 자세한 설치·운영 방법은 [deploy/minipc/README.md](deploy/minipc/README.md)와 [DEPLOY.md](DEPLOY.md)에 있습니다.
+
+Render(무료·Docker) + Vercel(화면, PWA) 및 AWS EC2(`deploy/`) 배포 안내도 [DEPLOY.md](DEPLOY.md)에 함께 정리되어 있습니다.
 
 배포 서버(`application-prod.properties`)에서는 H2 콘솔이 꺼지고, 시연용 사장님 링크(`demo-store-*`, `test-0*`)는 `.env`의 `DEMO_LINKS=true`일 때만 열립니다. 행정 비밀번호는 10자 이상이어야 배포 스크립트가 진행됩니다.
 
-정식 운영 전에 더 할 것: DB를 RDS(PostgreSQL)로(`DB_URL`·`DB_USER`·`DB_PASSWORD`, `DDL_AUTO=validate`), 시연 데이터 끄기(`SEED_DEMO=false`), 개인정보 처리방침 법률 검토.
+정식 운영 전에 더 할 것: DB를 PostgreSQL 16으로 운영(`DATABASE_URL` 또는 `DB_URL`·`DB_USER`·`DB_PASSWORD`, `DDL_AUTO=validate`), 시연 데이터 끄기(`SEED_DEMO=false`), 시연 상인 링크 끄기(`DEMO_LINKS=false`), 개인정보 처리방침 법률 검토.

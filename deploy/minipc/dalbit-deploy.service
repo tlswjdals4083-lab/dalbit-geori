@@ -1,0 +1,36 @@
+[Unit]
+Description=Dalbit Geori Pull-based Backend CD Check & Deploy
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+WorkingDirectory=/home/deploy/dalbit-cd
+Environment=CD_HOME=/home/deploy/dalbit-cd
+Environment=TZ=Asia/Seoul
+ExecStart=/home/deploy/dalbit-cd/bin/deploy.sh
+TimeoutStartSec=15min
+
+# 홈서버의 다른 서비스(마인크래프트 등)에 CPU·메모리·디스크 I/O 영향을 주지 않도록 제한
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+CPUQuota=75%
+MemoryHigh=1536M
+
+# 실행 로그를 systemd journalctl에 기록
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=dalbit-deploy
+
+# 최소 권한·보안 강화 (Docker 소켓 접근과 /home/deploy 작업 경로만 허용)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/deploy/dalbit-cd /home/deploy/services/dalbit-geori /run/docker.sock
+
+[Install]
+WantedBy=multi-user.target

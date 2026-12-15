@@ -1,9 +1,23 @@
-# push·PR마다: 백엔드 테스트, 화면 빌드, 메모리 DB로 서버를 띄워 핵심 흐름 확인(tests/e2e/flows.mjs)
+# push·PR마다:
+# 1) check: 백엔드 단위 테스트·JAR 빌드, 프론트엔드 린트·빌드, 기존 H2 인메모리 DB E2E
+# 2) postgres-e2e: PostgreSQL 16 + prod 프로파일(CORS·H2콘솔 차단·실 DB) 기반 E2E 통합 테스트
+# 3) docker-build: backend/Dockerfile 실제 이미지 빌드 검증
+# 4) cd-scripts: deploy/minipc Pull CD 스크립트 문법(bash -n)·ShellCheck·격리 시나리오 테스트
 name: ci
+
 on:
   push:
     branches: [main]
   pull_request:
+
+# GitHub Actions 최소 권한 원칙 (쓰기 권한 전면 차단)
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # main push 실행은 Pull CD가 정확한 커밋 SHA의 CI 결과를 조회하므로 중단하지 않는다
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
@@ -22,17 +36,18 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: 백엔드 테스트
+      - name: 백엔드 단위 테스트 및 JAR 빌드
         working-directory: backend
         run: ./gradlew test bootJar --no-daemon
 
-      - name: 화면 빌드
+      - name: 프론트엔드 린트 및 빌드
         working-directory: frontend
         run: |
           npm ci
+          npm run lint
           npm run build
 
-      - name: 서버 띄우고 핵심 흐름 확인
+      - name: H2 인메모리 DB 기반 핵심 흐름 E2E 확인
         working-directory: backend
         env:
           # CI 전용 시험 계정(실제 서버 계정과 무관)
@@ -43,4 +58,130 @@ jobs:
           mkdir -p data && cp -r seed/* data/
           java -jar build/libs/*-SNAPSHOT.jar --app.demo-links=true \
             "--spring.datasource.url=jdbc:h2:mem:ci;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH" > server.log 2>&1 &
+          PID=$!
+          trap 'kill $PID 2>/dev/null || true' EXIT
           API=http://127.0.0.1:8080/api/v1 ADMIN_ID=ci-admin ADMIN_PW=ci-only-password node ../tests/e2e/flows.mjs || (tail -80 server.log; exit 1)
+
+  postgres-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: dalbit_ci
+          POSTGRES_USER: dalbit_ci
+          POSTGRES_PASSWORD: dalbit_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U dalbit_ci -d dalbit_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Spring Boot JAR 빌드
+        working-directory: backend
+        run: ./gradlew bootJar -x test --no-daemon
+
+      - name: PostgreSQL 16 + 운영 프로파일(prod) 통합·E2E 검증
+        working-directory: backend
+        env:
+          SPRING_PROFILES_ACTIVE: prod
+          SERVER_ADDRESS: 127.0.0.1
+          DATABASE_URL: postgresql://dalbit_ci:dalbit_ci_password@127.0.0.1:5432/dalbit_ci
+          CORS_ORIGIN: https://dalbit-geori.vercel.app
+          SEED_DEMO: 'true'
+          DEMO_LINKS: 'true'
+          ADMIN_LOGIN_ID: ci-admin
+          ADMIN_PASSWORD: ci-only-password-16
+          ADMIN_NAME: CI
+        run: |
+          mkdir -p data && cp -r seed/* data/
+          java -jar build/libs/*-SNAPSHOT.jar > server-pg.log 2>&1 &
+          PID=$!
+          trap 'kill $PID 2>/dev/null || true' EXIT
+
+          # 기동 대기 및 Health Check 검증
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/events/current > /dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+
+          # 운영 프로파일 보안 설정 검증: H2 콘솔은 404여야 함
+          H2_STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/h2-console)
+          echo "H2 console HTTP status in prod profile: $H2_STATUS"
+          if [ "$H2_STATUS" != "404" ]; then
+            echo "ERROR: prod 프로파일에서 /h2-console이 비활성화되지 않았습니다 ($H2_STATUS)"
+            tail -80 server-pg.log
+            exit 1
+          fi
+
+          # 운영 프로파일 CORS 검증 (허용 Origin 200 / 미허용 Origin 403)
+          CORS_OK=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS \
+            -H "Origin: https://dalbit-geori.vercel.app" \
+            -H "Access-Control-Request-Method: POST" \
+            http://127.0.0.1:8080/api/v1/events/1/routes)
+          CORS_DENY=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS \
+            -H "Origin: https://unauthorized.example.com" \
+            -H "Access-Control-Request-Method: POST" \
+            http://127.0.0.1:8080/api/v1/events/1/routes)
+          echo "CORS status: allowed=$CORS_OK, denied=$CORS_DENY"
+          if [ "$CORS_OK" != "200" ] || [ "$CORS_DENY" != "403" ]; then
+            echo "ERROR: CORS 검증 실패"
+            tail -80 server-pg.log
+            exit 1
+          fi
+
+          # PostgreSQL 16 위에서 공식 E2E 시나리오 전체 실행
+          API=http://127.0.0.1:8080/api/v1 ADMIN_ID=ci-admin ADMIN_PW=ci-only-password-16 node ../tests/e2e/flows.mjs || (tail -100 server-pg.log; exit 1)
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Docker 백엔드 이미지 빌드 검증
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: false
+          load: true
+          tags: dalbit-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 빌드된 이미지 메타데이터·시드 파일 확인
+        run: |
+          docker image inspect dalbit-backend:ci --format 'Image={{.Id}} Size={{.Size}}'
+          docker run --rm --entrypoint sh dalbit-backend:ci -c 'test -f /app/app.jar && test -d /app/data/seoul && test -d /app/data/timetable'
+
+  cd-scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: CD 스크립트 문법 검사(bash -n) 및 ShellCheck
+        run: |
+          for f in deploy/minipc/*.sh; do
+            echo "Checking $f"
+            bash -n "$f"
+          done
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck -S warning deploy/minipc/*.sh
+          fi
+      - name: CD 격리 시나리오 자동 테스트
+        run: bash deploy/minipc/test-cd.sh
