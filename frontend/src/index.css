@@ -243,6 +243,8 @@ a.mini { display: inline-flex; align-items: center; text-decoration: none; color
 .conglegend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; opacity: .85; }
 .leaflet-tooltip.congtip { background: rgba(255,255,255,.92); border: 0; box-shadow: none; font-size: 11px; padding: 2px 6px; }
 .mapbtn { position: absolute; top: 8px; right: 8px; z-index: 1000; height: 32px; padding: 0 12px; border-radius: 16px; border: 0; background: #fff; color: var(--navy); font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 1px 4px rgba(27,33,64,.25); cursor: pointer; }
+.maplocbtn { top: auto; bottom: 8px; }
+.locnote { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--wash); }
 .routelegend { display: flex; gap: 14px; font-size: 12px; color: var(--sub); }
 .routelegend span { display: inline-flex; align-items: center; gap: 6px; }
 .routelegend .walkdot { width: 22px; height: 4px; background: radial-gradient(circle, #1B2140 2px, transparent 2.5px) 0 50% / 8px 4px repeat-x; display: inline-block; }

@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { citizen } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconPin, IconTicket } from '../icons.jsx'
 import { clock, dist } from './parts.jsx'
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
-import { FlyOnce, MeMarker, distM } from './Area.jsx'
-import { useMyPosition } from './RouteMap.jsx'
+import { FlyOnce, LocationNotice, MapRef, MeMarker, distM } from './Area.jsx'
+import { useMyLocation } from './location.js'
 
 const SEOUL = { lat: 37.5665, lng: 126.978 }
 
@@ -46,7 +46,9 @@ export default function Events() {
   const [query, setQuery] = useState('')
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const me = useMyPosition(null) // 휴대폰 안에서만 쓰고 서버로 보내지 않는다
+  const mapRef = useRef(null)
+  const loc = useMyLocation(null) // 휴대폰 안에서만 쓰고 서버로 보내지 않는다
+  const me = loc.pos
 
   useEffect(() => {
     const t = setTimeout(() => setQuery(q.trim()), 300)
@@ -87,9 +89,10 @@ export default function Events() {
             지금 참가 중: <b>{joined.type === 'registered' ? joined.name : joined.title}</b>
           </div>
         )}
-        <div style={{ height: 200, borderRadius: 12, overflow: 'hidden', marginBottom: 10 }}>
+        <div style={{ height: 200, borderRadius: 12, overflow: 'hidden', marginBottom: 6, position: 'relative' }}>
           <MapContainer center={[SEOUL.lat, SEOUL.lng]} zoom={12} zoomSnap={0.5} style={{ height: '100%' }} attributionControl={false}>
             <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <MapRef mapRef={mapRef} />
             <FlyOnce to={me} zoom={13} />
             {seoul.slice(0, 40).map((e, i) => (
               <CircleMarker key={'s' + i} center={[e.lat, e.lng]} radius={5} pathOptions={{ color: '#fff', weight: 2, fillColor: '#1B2140', fillOpacity: 0.85 }}>
@@ -103,6 +106,19 @@ export default function Events() {
             ))}
             <MeMarker me={me} />
           </MapContainer>
+          <button
+            type="button"
+            className="mapbtn maplocbtn"
+            onClick={() => {
+              if (me && mapRef.current) mapRef.current.setView([me.lat, me.lng], Math.max(mapRef.current.getZoom(), 13))
+              loc.retry()
+            }}
+          >
+            {me ? '내 위치' : '위치 찾기'}
+          </button>
+        </div>
+        <div style={{ marginBottom: 10 }}>
+          <LocationNotice status={loc.status} accuracy={loc.accuracy} onRetry={loc.retry} />
         </div>
         <input className="field strong" type="search" aria-label="행사 검색" placeholder="행사 이름이나 장소로 찾기" value={q} onChange={(e) => setQ(e.target.value)} maxLength={40} />
       </div>

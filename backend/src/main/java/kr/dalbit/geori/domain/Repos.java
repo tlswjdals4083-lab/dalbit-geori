@@ -183,6 +183,8 @@ public final class Repos {
     List<Booking> findByEventIdAndDeviceIdOrderByBookAtMinAsc(Long eventId, String deviceId);
 
     List<Booking> findByEventId(Long eventId);
+
+    void deleteByDeviceId(String deviceId);
   }
 
   public interface MenuRepo extends JpaRepository<Menu, Long> {

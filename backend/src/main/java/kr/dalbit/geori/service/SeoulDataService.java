@@ -98,8 +98,12 @@ public class SeoulDataService {
       List<License> out = new ArrayList<>();
       int total = Integer.MAX_VALUE;
       for (int from = 1; from <= total; from += 1000) {
-        Map<String, Object> root = (Map<String, Object>) call(licenseService, from, from + 999, null).get(licenseService);
-        if (root == null) break;
+        Map<String, Object> raw = call(licenseService, from, from + 999, null);
+        Map<String, Object> root = (Map<String, Object>) raw.get(licenseService);
+        if (root == null) {
+          logApiResult(licenseService, raw);
+          break;
+        }
         total = ((Number) root.get("list_total_count")).intValue();
         for (Map<String, Object> r : (List<Map<String, Object>>) root.get("row")) {
           if (!"01".equals(String.valueOf(r.get("TRDSTATEGBN")))) continue; // 영업 중만
@@ -121,8 +125,12 @@ public class SeoulDataService {
     try {
       List<GoodPrice> out = new ArrayList<>();
       for (int from = 1; from <= 3000; from += 1000) {
-        Map<String, Object> root = (Map<String, Object>) call("ListPriceModelStoreService", from, from + 999, null).get("ListPriceModelStoreService");
-        if (root == null) break;
+        Map<String, Object> raw = call("ListPriceModelStoreService", from, from + 999, null);
+        Map<String, Object> root = (Map<String, Object>) raw.get("ListPriceModelStoreService");
+        if (root == null) {
+          logApiResult("ListPriceModelStoreService", raw);
+          break;
+        }
         List<Map<String, Object>> rows = (List<Map<String, Object>>) root.get("row");
         for (Map<String, Object> r : rows)
           out.add(new GoodPrice(str(r.get("SH_NAME")), str(r.get("INDUTY_CODE_SE_NAME")), str(r.get("SH_ADDR")), str(r.get("SH_PRIDE")), str(r.get("SH_PHOTO"))));
@@ -132,6 +140,15 @@ public class SeoulDataService {
       log.info("착한가격업소 {}곳 불러옴", out.size());
     } catch (Exception e) {
       log.warn("착한가격업소 불러오기 실패: {}", e.getMessage());
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private void logApiResult(String service, Map<String, Object> raw) {
+    if (raw == null) return;
+    Object result = raw.get("RESULT");
+    if (result instanceof Map<?, ?> rm) {
+      log.warn("{} 응답 없음: {} {}", service, str(rm.get("CODE")), str(rm.get("MESSAGE")));
     }
   }
 

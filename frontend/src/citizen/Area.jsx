@@ -8,24 +8,77 @@ import { CONGEST } from './Congestion.jsx'
 /** 서울 범위의 간이 거리(m) */
 export const distM = (a, b) => Math.hypot((b.lng - a.lng) * 88200, (b.lat - a.lat) * 111000)
 
-/** 내 위치(휴대폰 안에서만 쓰고 서버로 보내지 않음)가 처음 잡히면 한 번만 그리로 옮긴다 */
+/**
+ * 내 위치(휴대폰 안에서만 쓰고 서버로 보내지 않음)가 잡히면 그리로 옮긴다.
+ * 사용자가 지도를 직접 옮기기 전에는 더 정확한 좌표가 들어올 때 다시 중심을 맞춘다.
+ */
 export function FlyOnce({ to, zoom }) {
   const map = useMap()
-  const done = useRef(false)
+  const userMoved = useRef(false)
+  const last = useRef(null)
+
   useEffect(() => {
-    if (!to || done.current) return
-    done.current = true
+    const onMove = () => { userMoved.current = true }
+    map.on('dragstart', onMove)
+    map.on('zoomstart', onMove)
+    return () => {
+      map.off('dragstart', onMove)
+      map.off('zoomstart', onMove)
+    }
+  }, [map])
+
+  useEffect(() => {
+    if (!to || userMoved.current) return
+    const prev = last.current
+    const improved = !prev
+      || (to.accuracy != null && (prev.accuracy == null || to.accuracy < prev.accuracy * 0.6))
+      || distM(prev, to) > 150
+    if (!improved) return
+    last.current = { lat: to.lat, lng: to.lng, accuracy: to.accuracy ?? null }
     map.setView([to.lat, to.lng], zoom ?? map.getZoom())
   }, [to, map, zoom])
   return null
 }
 
+/** 지도 인스턴스 참조 연결 + 수동 "내 위치" 버튼용 */
+export function MapRef({ mapRef }) {
+  const map = useMap()
+  useEffect(() => {
+    mapRef.current = map
+    return () => { mapRef.current = null }
+  }, [map, mapRef])
+  return null
+}
+
 export function MeMarker({ me }) {
   if (!me) return null
+  const acc = me.accuracy && me.accuracy > 150 ? Math.min(me.accuracy, 1200) : 0
   return (
-    <CircleMarker center={[me.lat, me.lng]} radius={7} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }}>
-      <Tooltip permanent direction="bottom" offset={[0, 6]}>내 위치</Tooltip>
-    </CircleMarker>
+    <>
+      {acc > 0 && (
+        <Circle center={[me.lat, me.lng]} radius={acc} pathOptions={{ color: '#2563EB', weight: 1, fillColor: '#2563EB', fillOpacity: 0.1, interactive: false }} />
+      )}
+      <CircleMarker center={[me.lat, me.lng]} radius={7} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }}>
+        <Tooltip permanent direction="bottom" offset={[0, 6]}>내 위치</Tooltip>
+      </CircleMarker>
+    </>
+  )
+}
+
+/** 위치 권한/비HTTPS/대략적 위치 안내(지도 아래 1줄) */
+export function LocationNotice({ status, accuracy, onRetry }) {
+  let msg = null
+  let canRetry = true
+  if (status === 'denied') msg = '위치 권한이 꺼져 있어 내 위치를 찾을 수 없어요. 브라우저 설정에서 허용해 주세요.'
+  else if (status === 'insecure') { msg = 'https 주소나 localhost에서 열어야 내 위치를 찾을 수 있어요.'; canRetry = false }
+  else if (status === 'timeout' || status === 'unavailable') msg = '현재 위치를 찾지 못했어요.'
+  else if (status === 'ok' && accuracy >= 1000) msg = `PC·Wi-Fi 환경이라 내 위치가 실제와 약 ${Math.max(1, Math.round(accuracy / 100) / 10)}km쯤 다를 수 있어요.`
+  if (!msg) return null
+  return (
+    <div className="locnote">
+      <span className="small sub">{msg}</span>
+      {canRetry && onRetry && <button type="button" className="linkbtn small" onClick={onRetry}>다시 찾기</button>}
+    </div>
   )
 }
 
@@ -40,22 +93,28 @@ export function calmest(spots) {
   return mapSpots(spots).filter((s) => s.hop > 0 && s.rank > 0).sort((a, b) => a.rank - b.rank || a.hop - b.hop)[0]
 }
 
-export function AreaMap({ center, venueName, area, me, height = 210 }) {
+export function AreaMap({ center, venueName, area, me, loc, height = 210 }) {
+  const mapRef = useRef(null)
   // 지도 기준점은 내 위치. 행사장에서 너무 멀면(8km 넘게) 행사장 주변을 먼저 보여 준다
   const meNear = me && distM(me, { lat: center[0], lng: center[1] }) < 8000
   const spots = mapSpots(area?.spots)
   const venue = area?.spots?.find((s) => s.hop === 0)
   const calm = calmest(area?.spots)
+  const onLocate = () => {
+    if (me && mapRef.current) mapRef.current.setView([me.lat, me.lng], Math.max(mapRef.current.getZoom(), 14))
+    loc?.retry?.()
+  }
   return (
     <section className="stack" style={{ '--gap': '6px' }}>
       <div className="row">
         <b style={{ fontSize: 15 }}>행사장 주변 인파</b>
         {spots[0] && <span className="small sub">{spots[0].source}</span>}
       </div>
-      <div style={{ height, borderRadius: 12, overflow: 'hidden' }}>
+      <div style={{ height, borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
         <MapContainer key={`${center[0]},${center[1]}`} center={center} zoom={13} zoomSnap={0.5} style={{ height: '100%' }}
           zoomControl={false} attributionControl={false} scrollWheelZoom={false}>
           <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          <MapRef mapRef={mapRef} />
           {spots.map((s) => {
             const c = CONGEST[s.rank] ?? NONE
             return (
@@ -73,7 +132,11 @@ export function AreaMap({ center, venueName, area, me, height = 210 }) {
           <MeMarker me={me} />
           {meNear && <FlyOnce to={me} />}
         </MapContainer>
+        {(me || loc?.retry) && (
+          <button type="button" className="mapbtn maplocbtn" onClick={onLocate}>{me ? '내 위치' : '위치 찾기'}</button>
+        )}
       </div>
+      {loc && <LocationNotice status={loc.status} accuracy={loc.accuracy} onRetry={loc.retry} />}
       <div className="conglegend">
         {[1, 2, 3, 4].map((r) => <span key={r}><i style={{ background: CONGEST[r].color }} />{CONGEST[r].label}</span>)}
       </div>

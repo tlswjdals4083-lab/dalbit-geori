@@ -6,7 +6,7 @@ import { IconAlert, IconSun, IconTrain } from '../icons.jsx'
 import { StoreRow, clock } from './parts.jsx'
 import { KEYWORDS } from '../merchant/StoreInfo.jsx'
 import { AreaMap, LeaveCard, groupByStop, hopLabel } from './Area.jsx'
-import { useMyPosition } from './RouteMap.jsx'
+import { useMyLocation } from './location.js'
 import { useInstall } from '../install.js'
 import PushOptIn from './PushOptIn.jsx'
 
@@ -51,7 +51,8 @@ function EventHome() {
   const [canInstall, install] = useInstall()
   const [list] = usePoll(() => (ev && trip !== undefined ? citizen.get(`/events/${ev.eventId}/stores`) : Promise.resolve(null)), 8000, [ev?.eventId, trip?.tripId, trip === undefined])
   const [area] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/area`) : Promise.resolve(null)), 10000, [ev?.eventId])
-  const me = useMyPosition(null)
+  const loc = useMyLocation(null)
+  const me = loc.pos
   // 행사 전: 자리 대신 미리 예약(예약 페이지·전화로 하고 "예약했어요"로 남김)
   const upcoming = ev?.phase === 'upcoming'
   const [tick, setTick] = useState(0)
@@ -99,7 +100,7 @@ function EventHome() {
 
       {ev && (
         <div style={{ padding: '0 20px 10px' }} className="stack">
-          <AreaMap center={[ev.venueLat, ev.venueLng]} venueName={ev.venue} area={area} me={me} />
+          <AreaMap center={[ev.venueLat, ev.venueLng]} venueName={ev.venue} area={area} me={me} loc={loc} />
           {!ev.ended && !upcoming && <LeaveCard area={area} />}
         </div>
       )}
@@ -177,7 +178,8 @@ function SeoulHome({ joined }) {
   const q = `lat=${joined.lat}&lng=${joined.lng}`
   const [area, areaErr] = usePoll(() => citizen.get(`/places/area?${q}`), 60000, [q])
   const [list, listErr] = usePoll(() => citizen.get(`/places/stores?${q}`), 60000, [q])
-  const me = useMyPosition(null)
+  const loc = useMyLocation(null)
+  const me = loc.pos
   return (
     <Phone tabs>
       <header className="homebar">
@@ -187,7 +189,7 @@ function SeoulHome({ joined }) {
         </span>
       </header>
       <div style={{ padding: '0 20px 10px' }} className="stack">
-        <AreaMap center={[joined.lat, joined.lng]} venueName={joined.place} area={area} me={me} />
+        <AreaMap center={[joined.lat, joined.lng]} venueName={joined.place} area={area} me={me} loc={loc} />
         <p className="note" style={{ margin: 0 }}>이 행사는 달빛거리 등록 행사가 아니라 자리 맡기는 안 돼요. 주변 등록 가게와 인파만 보여 드려요.</p>
       </div>
       <main>

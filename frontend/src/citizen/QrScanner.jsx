@@ -54,7 +54,10 @@ export default function QrScanner({ onCode, onClose }) {
       }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
-        if (stopped) return
+        if (stopped) {
+          stream.getTracks().forEach((t) => t.stop())
+          return
+        }
         video.current.srcObject = stream
         await video.current.play()
         timer = setInterval(read, 250)
