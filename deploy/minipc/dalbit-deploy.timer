@@ -1,0 +1,13 @@
+[Unit]
+Description=Run Dalbit Geori Pull-based CD every 2 minutes
+
+[Timer]
+# 서버 재부팅 2분 후 첫 실행, 이후 이전 실행 종료 기준 2분 간격으로 반복 (중복 실행 방지)
+OnBootSec=2min
+OnUnitActiveSec=2min
+RandomizedDelaySec=10s
+Persistent=false
+Unit=dalbit-deploy.service
+
+[Install]
+WantedBy=timers.target

@@ -1,4 +1,4 @@
-# 배포 안내 (Ubuntu 미니PC Docker + Vercel)
+# 배포 안내 (Ubuntu 미니PC Docker + Vercel + Pull 기반 CI/CD)
 
 화면(프론트엔드 PWA)은 **Vercel**, 백엔드(Spring Boot + PostgreSQL 16)는 **Ubuntu 미니PC Docker 환경**에 올리고 **DuckDNS + Caddy**로 HTTPS를 연결해 운영합니다.
 
@@ -7,6 +7,12 @@
 - **API Base URL**: `https://dalbit.ser5tack.duckdns.org/api/v1`
 
 ```text
+GitHub main push ──▶ GitHub Actions CI (H2 E2E + PostgreSQL 16 prod E2E + Docker build + CD check)
+                                                      ▲
+Ubuntu 미니PC systemd timer (2분 주기) ──GitHub REST API (ETag)──┘
+  └─ CI 성공 + backend/ 변경 확인 → 격리된 repo에서 빌드 → dalbit-backend만 교체
+     → 내부(127.0.0.1:18082) & 외부 HTTPS Health Check → 실패 시 자동 롤백
+
 휴대폰/브라우저 ──HTTPS──▶ Vercel (React 19 PWA) ──/api rewrite──▶ Ubuntu 미니PC (Caddy HTTPS → Spring Boot Docker + PostgreSQL 16)
 ```
 
@@ -16,8 +22,8 @@
 
 ### 백엔드 (Ubuntu 미니PC)
 - **런타임**: Docker (`backend/Dockerfile`, Java 21 / Spring Boot 4.1.3)
-- **데이터베이스**: PostgreSQL 16 (Docker 볼륨으로 영구 저장, `DATABASE_URL` 또는 `DB_URL`/`DB_USER`/`DB_PASSWORD` 사용)
-- **도메인·HTTPS**: DuckDNS(`dalbit.ser5tack.duckdns.org`) + Caddy 자동 HTTPS 리버스 프록시 → 백엔드 `8080`
+- **컨테이너**: `dalbit-backend` (`127.0.0.1:18082 -> 8080`), `dalbit-postgres` (PostgreSQL 16)
+- **도메인·HTTPS**: DuckDNS(`dalbit.ser5tack.duckdns.org`) + 기존 Caddy 자동 HTTPS 리버스 프록시
 - **시드 데이터**: `backend/seed/`(서울시 공개 지하철역 정보·막차 시간표)가 이미지에 포함됩니다.
 
 ### 프론트엔드 (Vercel)
@@ -47,25 +53,38 @@
 
 ---
 
-## 3. 배포 및 업데이트 순서
+## 3. 자동 배포 (CI/CD) 운영
+
+### GitHub Actions CI (`.github/workflows/ci.yml`)
+- `main` 브랜치 push 및 Pull Request마다 자동 실행됩니다(최소 권한 `contents: read`).
+- 4개 검증 잡(`check`, `postgres-e2e`, `docker-build`, `cd-scripts`) 중 하나라도 실패하면 CI conclusion이 `failure`가 되어 자동 배포가 차단됩니다.
+
+### Ubuntu 미니PC Pull 기반 CD (`deploy/minipc/`)
+- **보안 원칙**: Public 저장소용 Self-hosted Runner 미사용, 외부 SSH 포트 추가 개방 없음, GitHub에 미니PC SSH 키 미등록.
+- **기존 환경 보존**: `/home/deploy/services/dalbit-geori`의 `.env`, `compose.yaml`, PostgreSQL·`backend-data` 볼륨, Caddy, 타 서비스(마인크래프트 등)에 영향을 주지 않습니다.
+- **상세 매뉴얼**: [deploy/minipc/README.md](deploy/minipc/README.md)
+
+주요 명령어 (미니PC에서 실행):
+```bash
+# 최초 설치 (+ 최초 PostgreSQL 백업, 타이머는 검증 후 수동 활성화)
+sudo bash /home/deploy/services/dalbit-geori/deploy/minipc/install.sh
+
+# 수동 1회 배포 점검
+sudo -u deploy /home/deploy/dalbit-cd/bin/deploy.sh
+
+# 자동 배포 타이머 활성화 (2분 주기) / 중지
+sudo systemctl enable --now dalbit-deploy.timer
+sudo systemctl disable --now dalbit-deploy.timer
+
+# 수동 롤백 / PostgreSQL 백업 / 로그 확인
+sudo -u deploy /home/deploy/dalbit-cd/bin/rollback.sh --list
+sudo -u deploy /home/deploy/dalbit-cd/bin/rollback.sh
+sudo -u deploy /home/deploy/dalbit-cd/bin/backup-db.sh manual
+journalctl -u dalbit-deploy.service -n 50 --no-pager
+```
 
 ### 프론트엔드 (Vercel)
 - GitHub `main` 브랜치에 push/병합하면 Vercel이 자동으로 다시 빌드·배포합니다(1분 내 반영).
-- 백엔드 주소가 바뀌면 `frontend/vercel.json`의 `/api/:path*` `destination`을 수정해 push합니다.
-
-### 백엔드 (Ubuntu 미니PC)
-1. 미니PC에서 최신 코드 받기:
-   ```bash
-   git pull origin main
-   ```
-2. Docker 이미지 재빌드 및 재기동:
-   ```bash
-   docker compose up -d --build
-   ```
-3. 헬스체크:
-   ```bash
-   curl -i https://dalbit.ser5tack.duckdns.org/api/v1/events/current
-   ```
 
 ---
 
