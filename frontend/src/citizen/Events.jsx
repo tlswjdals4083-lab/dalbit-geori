@@ -34,7 +34,9 @@ function RegCard({ e, joined, onJoin, me }) {
         {e.ticketUrl && <a className="mini ticket" style={{ alignSelf: 'flex-start' }} href={e.ticketUrl} target="_blank" rel="noopener noreferrer"><IconTicket size={15} />행사 예매·안내</a>}
       </span>
       {joined
-        ? <span className="badge good">참가 중</span>
+        ? e.phase === 'upcoming'
+          ? <button className="btn small ghost" onClick={() => onJoin({ type: 'registered', eventId: e.eventId, name: e.name })}>예약 이어서 하기</button>
+          : <span className="badge good">참가 중</span>
         : <button className="btn small" onClick={() => onJoin({ type: 'registered', eventId: e.eventId, name: e.name })}>{e.phase === 'upcoming' ? '미리 예약하기' : '이 행사에 왔어요'}</button>}
     </article>
   )
@@ -42,7 +44,7 @@ function RegCard({ e, joined, onJoin, me }) {
 
 export default function Events() {
   const nav = useNavigate()
-  const { joined, setJoined } = useEvent()
+  const { ev, joined, setJoined } = useEvent()
   const [q, setQ] = useState('')
   const [query, setQuery] = useState('')
   const [data, setData] = useState(null)
@@ -90,7 +92,7 @@ export default function Events() {
       <div style={{ padding: '4px 20px 8px' }}>
         {joined && (
           <div className="note" style={{ marginBottom: 10 }}>
-            지금 참가 중: <b>{joined.type === 'registered' ? joined.name : joined.title}</b>
+            {joined.type === 'registered' && ev?.phase === 'upcoming' ? '미리 예약하는 행사' : '지금 참가 중'}: <b>{joined.type === 'registered' ? joined.name : joined.title}</b>
           </div>
         )}
         <div style={{ height: 200, borderRadius: 12, overflow: 'hidden', marginBottom: 6, position: 'relative' }}>

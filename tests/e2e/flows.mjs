@@ -50,6 +50,14 @@ assert.equal((await g1('GET', `/events/${eid}/holds/me`)).storeId, B.storeId)
 const crowd = await g1('GET', '/places/crowd') // 인증키가 없는 CI에서는 빈 목록
 assert.ok(Array.isArray(crowd) && crowd.every((c) => c.rank >= 1 && c.lat > 37))
 assert.match((await g1('GET', '/events')).registered.find((e) => e.phase === 'upcoming').ticketUrl, /^https:/)
+// 미리 예약 받는 시연 가게(종로포차)의 사장님 화면에 손님 예약이 보인다
+const pocha = (await g1('GET', '/merchant/demo-stores')).find((s) => s.name === '종로포차')
+assert.ok(pocha?.preBookTeams > 0)
+const up = (await g1('GET', '/events')).registered.find((e) => e.phase === 'upcoming').eventId
+await g1('PUT', `/events/${up}/prebook/${pocha.storeId}`, { bookAt: '22:00', partySize: 2 })
+assert.equal((await client({ 'X-Merchant-Token': `demo-store-${pocha.storeId}` })('GET', '/merchant/prebook')).length, 1)
+await g1('DELETE', `/events/${up}/prebook/${pocha.storeId}`)
+step('종로포차 예약이 사장님 예약 관리에 보임')
 step('행사 고르기 전 주변 인파, 예정 행사 예매 페이지')
 step('다른 가게 자리를 맡으면 확인 뒤 이전 자리 취소')
 

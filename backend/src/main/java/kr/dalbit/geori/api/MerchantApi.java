@@ -67,6 +67,19 @@ public class MerchantApi {
     return s;
   }
 
+  @org.springframework.beans.factory.annotation.Value("${app.demo-links:true}")
+  boolean demoLinks;
+
+  /** 시연용: 사장님 화면을 열어 볼 수 있는 가게(미리 예약 받는 곳 먼저). 시연 주소를 끄면 빈 목록. */
+  @GetMapping("/demo-stores")
+  public List<Map<String, Object>> demoStores() {
+    if (!demoLinks) return List.of();
+    return stores.findAll().stream().filter(s -> s.active && "verified".equals(s.verifyStatus))
+        .filter(s -> links.findByTokenHashAndRevokedAtIsNull(Util.sha256("demo-store-" + s.id)).isPresent())
+        .sorted(Comparator.comparing((Store s) -> PreBookApi.teams(s) == 0).thenComparing(s -> s.name))
+        .map(s -> Map.<String, Object>of("storeId", s.id, "name", s.name, "preBookTeams", PreBookApi.teams(s))).toList();
+  }
+
   @GetMapping("/me")
   public Map<String, Object> me(@RequestHeader("X-Merchant-Token") String token) {
     Store s = auth(token, false);

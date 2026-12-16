@@ -216,6 +216,40 @@ public class RouteStoreSeeder {
     this.seedDemo = seedDemo;
   }
 
+  @org.springframework.beans.factory.annotation.Autowired MerchantLinkRepo links;
+  @org.springframework.beans.factory.annotation.Autowired ConsentRepo consentRows;
+  @org.springframework.beans.factory.annotation.Autowired ConsentService consents;
+  @org.springframework.beans.factory.annotation.Value("${app.demo-links:true}") boolean demoLinks;
+
+  /** 시연 가게(ROWS)에 사장님 주소 demo-store-{가게ID}를 연다. 실제로 등록한 가게에는 누구나 아는 주소를 만들지 않는다. */
+  void ownerLinks() {
+    if (!demoLinks) return;
+    java.util.Set<String> seeded = new java.util.HashSet<>();
+    for (Object[] r : ROWS) seeded.add((String) r[1]);
+    for (Store s : stores.findAll()) {
+      if (!seeded.contains(s.name) || !"verified".equals(s.verifyStatus)) continue;
+      String hash = Util.sha256("demo-store-" + s.id);
+      if (links.findByTokenHash(hash).isEmpty()) {
+        MerchantLink l = new MerchantLink();
+        l.storeId = s.id;
+        l.tokenHash = hash;
+        l.createdAt = java.time.Instant.now();
+        links.save(l);
+      }
+      if (consents.hasRequired("store", String.valueOf(s.id), ConsentService.MERCHANT_DOCS)) continue;
+      for (String doc : new String[] {"merchant_terms", "merchant_info"}) {
+        Consent c = new Consent();
+        c.subjectType = "store";
+        c.subjectId = String.valueOf(s.id);
+        c.docType = doc;
+        c.version = ConsentService.VERSION;
+        c.agreed = true;
+        c.at = java.time.Instant.now();
+        consentRows.save(c);
+      }
+    }
+  }
+
   @Transactional
   public void ensure() {
     if (!seedDemo) return;
@@ -304,6 +338,7 @@ public class RouteStoreSeeder {
       if (s.preBookTeams == null && PRE_BOOK.contains(s.name)) s.preBookTeams = 3;
       if (SHOWCASE.equals(s.name) && SHOWCASE_SEED_INTRO.equals(s.intro) && "verified".equals(s.verifyStatus)) showcase(s);
     }
+    ownerLinks();
     // 메뉴·리뷰가 하나도 없는 시연 가게에 업종별 메뉴와 예시 리뷰를 넣는다(사장님 시험가게는 빈 채로 둔다)
     int i = 0;
     for (Store s : stores.findAll()) {
