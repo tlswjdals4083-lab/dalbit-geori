@@ -74,6 +74,12 @@ public class EventsApi {
     return m;
   }
 
+  /** 행사를 고르기 전 지도: 서울 주요 장소의 지금 인파. 손님 위치는 받지 않는다. */
+  @GetMapping("/places/crowd")
+  public List<AreaService.Crowd> crowd() {
+    return area.crowds();
+  }
+
   /** 서울 행사(등록 안 됨)의 주변: 역과 실시간 도시데이터 인파 */
   @GetMapping("/places/area")
   public Map<String, Object> placeArea(@RequestParam double lat, @RequestParam double lng) {

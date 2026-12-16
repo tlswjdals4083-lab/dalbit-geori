@@ -47,6 +47,10 @@ await g1('POST', `/events/${eid}/holds`, { storeId: A.storeId, partySize: 2 })
 assert.equal((await fails(() => g1('POST', `/events/${eid}/holds`, { storeId: B.storeId, partySize: 2 })))?.body?.code, 'HOLD_ELSEWHERE')
 await g1('POST', `/events/${eid}/holds`, { storeId: B.storeId, partySize: 2, replace: true })
 assert.equal((await g1('GET', `/events/${eid}/holds/me`)).storeId, B.storeId)
+const crowd = await g1('GET', '/places/crowd') // 인증키가 없는 CI에서는 빈 목록
+assert.ok(Array.isArray(crowd) && crowd.every((c) => c.rank >= 1 && c.lat > 37))
+assert.match((await g1('GET', '/events')).registered.find((e) => e.phase === 'upcoming').ticketUrl, /^https:/)
+step('행사 고르기 전 주변 인파, 예정 행사 예매 페이지')
 step('다른 가게 자리를 맡으면 확인 뒤 이전 자리 취소')
 
 // 2. 꽉 참: 목록에 남고 자리 맡기는 막히고 줄 서기는 된다

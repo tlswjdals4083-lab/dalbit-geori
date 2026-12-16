@@ -258,6 +258,16 @@ public class SeoulDataService {
     }
   }
 
+  /** 장소 하나의 지금 인파 단계만(citydata보다 가볍다). 모르면 빈 문자열. */
+  public String crowd(String area) {
+    if (!enabled()) return "";
+    try {
+      return str(first(call("citydata_ppltn", 1, 5, area).get("SeoulRtd.citydata_ppltn")).get("AREA_CONGEST_LVL"));
+    } catch (Exception e) {
+      return ""; // 한 곳이 실패해도 나머지는 보여 준다
+    }
+  }
+
   /** 지하철역 마스터(역 이름, 노선, 좌표). 노선 안에서는 역 번호 순서가 곧 운행 순서다. */
   @SuppressWarnings("unchecked")
   public List<Map<String, Object>> subwayStations() {

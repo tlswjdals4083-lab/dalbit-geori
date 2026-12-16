@@ -205,6 +205,54 @@ public class AreaService {
     return free > 0 && avail <= free * 0.2;
   }
 
+  public record Crowd(String name, double lat, double lng, int rank, String level) {}
+
+  /** 서울 실시간 도시데이터 장소 = 지도에 찍을 역. "역"으로 끝나는 장소는 그 역이다. */
+  private static final Map<String, String> PLACES = new LinkedHashMap<>();
+  static {
+    for (String s : ("가산디지털단지 강남 건대입구 고덕 고속터미널 교대 구로디지털단지 구로 군자 대림 동대문 뚝섬 미아사거리 발산 사당 삼각지 "
+        + "서울대입구 선릉 성신여대입구 수유 신도림 신림 양재 역삼 연신내 왕십리 용산 이태원 장지 장한평 천호 충정로 합정 혜화 회기 쌍문 신정네거리 잠실새내 잠실").split(" "))
+      PLACES.put(s + "역", s);
+    PLACES.putAll(Map.ofEntries(Map.entry("서울역", "서울"), Map.entry("서울식물원·마곡나루역", "마곡나루"), Map.entry("신논현역·논현역", "신논현"),
+        Map.entry("신촌·이대역", "신촌"), Map.entry("오목교역·목동운동장", "오목교"), Map.entry("총신대입구(이수)역", "총신대입구"), Map.entry("홍대입구역(2호선)", "홍대입구"),
+        Map.entry("여의도", "여의도"), Map.entry("여의도한강공원", "여의나루"), Map.entry("광화문·덕수궁", "광화문"), Map.entry("서촌", "경복궁"),
+        Map.entry("인사동", "안국"), Map.entry("익선동", "종로3가"), Map.entry("보신각", "종각"), Map.entry("북창동 먹자골목", "시청"),
+        Map.entry("명동 관광특구", "명동"), Map.entry("남대문시장", "회현"), Map.entry("DDP(동대문디자인플라자)", "동대문역사문화공원"),
+        Map.entry("DMC(디지털미디어시티)", "디지털미디어시티"), Map.entry("월드컵공원", "월드컵경기장"), Map.entry("김포공항", "김포공항"), Map.entry("노량진", "노량진"),
+        Map.entry("가락시장", "가락시장"), Map.entry("압구정로데오거리", "압구정로데오"), Map.entry("성수카페거리", "성수"), Map.entry("서울숲공원", "서울숲"),
+        Map.entry("어린이대공원", "어린이대공원"), Map.entry("아차산", "아차산"), Map.entry("잠실종합운동장", "종합운동장"), Map.entry("올림픽공원", "올림픽공원"),
+        Map.entry("영등포 타임스퀘어", "영등포"), Map.entry("창동 신경제 중심지", "창동"), Map.entry("청량리 제기동 일대 전통시장", "제기동"), Map.entry("고척돔", "구일")));
+  }
+  private volatile List<Crowd> crowds = List.of();
+  private volatile Instant crowdsAt = Instant.EPOCH;
+
+  /** 서울 주요 장소의 지금 인파(5분 캐시). 손님 위치를 받지 않으려고 전체를 주고, 휴대폰이 가까운 곳만 고른다. */
+  public synchronized List<Crowd> crowds() {
+    if (crowdsAt.isAfter(Instant.now().minusSeconds(300))) return crowds;
+    Map<String, SubwayRouteService.StationInfo> at = new HashMap<>();
+    subway.allStations().forEach(s -> at.put(s.name(), s));
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+      List<java.util.concurrent.Future<Crowd>> jobs = new ArrayList<>();
+      PLACES.forEach((place, station) -> {
+        var s = at.get(station);
+        if (s != null) jobs.add(pool.submit(() -> {
+          String level = seoul.crowd(place);
+          return level.isBlank() ? null : new Crowd(place, s.lat(), s.lng(), SeoulDataService.congestRank(level), level);
+        }));
+      });
+      List<Crowd> out = new ArrayList<>();
+      for (var j : jobs) {
+        Crowd c = j.get();
+        if (c != null) out.add(c);
+      }
+      crowds = out;
+    } catch (Exception e) {
+      if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+    }
+    crowdsAt = Instant.now();
+    return crowds;
+  }
+
   private Map<String, Object> city(String area) {
     Instant miss = noCityData.get(area);
     if (miss != null && miss.isAfter(Instant.now().minusSeconds(3600))) return Map.of();

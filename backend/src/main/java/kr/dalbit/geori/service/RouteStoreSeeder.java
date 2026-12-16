@@ -101,6 +101,9 @@ public class RouteStoreSeeder {
   /** 예정 행사(미리 예약 시연): 늘 며칠 뒤로 둔다. {이름, 장소, 위도, 경도, 출발역, 도시데이터 장소, 시작 시, 끝 시} */
   static final Object[] UPCOMING = {"서울윈터페스타 광화문 (시연)", "광화문광장", 37.5725, 126.9769, "광화문", "광화문·덕수궁", 17, 21};
 
+  /** 시연 행사의 본보기인 실제 축제(서울윈터페스티벌, 광화문광장 등) 공식 페이지 */
+  static final String UPCOMING_TICKET = "https://www.winta.co.kr/";
+
   /** 예정 행사를 만들고, 날짜가 3일 안으로 다가오면 5일 뒤로 다시 민다(시연 때 늘 "행사 전"이게) */
   void upcoming(List<Station> all) {
     String name = (String) UPCOMING[0];
@@ -121,6 +124,7 @@ public class RouteStoreSeeder {
       u.scheduledStart = u.serviceDate.atTime((int) UPCOMING[6], 0);
       u.scheduledEnd = u.serviceDate.atTime((int) UPCOMING[7], 0);
       u.scenarioEndAt = u.scheduledEnd;
+      u.ticketUrl = UPCOMING_TICKET;
       events.save(u);
       log.info("예정 행사 {}를 만들었어요", name);
     } else if (u.serviceDate.isBefore(today.plusDays(3))) {
@@ -131,6 +135,7 @@ public class RouteStoreSeeder {
       if (u.scenarioEndAt != null) u.scenarioEndAt = u.scenarioEndAt.plusDays(shift);
       u.endedAt = null;
     }
+    if (u.ticketUrl == null) u.ticketUrl = UPCOMING_TICKET; // 이 칸이 생기기 전에 만든 행사
   }
 
   /** 시연 영상에서 사장님이 등록하는 가게. 배포 사이트도 영상과 같게 보이도록 정보·사진·메뉴를 채운다 */

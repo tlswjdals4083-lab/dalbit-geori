@@ -164,6 +164,7 @@ public class CitizenApi {
     m.put("endSource", e.endSource);
     m.put("simSpeed", e.simSpeed);
     m.put("simPaused", e.simPaused);
+    m.put("ticketUrl", e.ticketUrl);
     m.put("simOriginAt", e.simOriginAt == null ? null : e.simOriginAt.toString());
     m.put("phase", EventsApi.phase(e)); // upcoming이면 손님 화면이 미리 예약 모드
     return m;

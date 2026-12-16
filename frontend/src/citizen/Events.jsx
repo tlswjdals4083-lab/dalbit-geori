@@ -5,10 +5,10 @@ import { Phone, useEvent } from '../event.jsx'
 import { IconBack, IconPin, IconTicket } from '../icons.jsx'
 import { clock, dist } from './parts.jsx'
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
-import { FlyOnce, LocationNotice, MapRef, MeMarker, distM } from './Area.jsx'
+import { FlyOnce, LocationNotice, MapRef, MeMarker } from './Area.jsx'
+import { CongestionLayer, CongestionLegend, useNearCrowd } from './Congestion.jsx'
+import { SEOUL, distM } from './geo.js'
 import { useMyLocation } from './location.js'
-
-const SEOUL = { lat: 37.5665, lng: 126.978 }
 
 // 행사 고르기: 참가 중인 행사를 먼저 고르면 첫 화면이 그 행사장 주변(0~2정거장)으로 맞춰진다.
 // 등록 행사는 자리 맡기까지 되고, 서울 문화행사는 주변 맛집과 인파만 볼 수 있다.
@@ -31,6 +31,7 @@ function RegCard({ e, joined, onJoin, me }) {
         <b style={{ fontSize: 16 }}>{e.name}</b>
         <span className="meta"><IconPin size={14} />{e.venue}{me ? `, 내 위치에서 ${dist(Math.round(distM(me, { lat: e.venueLat, lng: e.venueLng })))}` : ''}</span>
         <span className="small">{e.phase === 'upcoming' ? `${e.serviceDate.slice(5).replace('-', '.')} ${clock(e.scheduledStart)}~${clock(e.scheduledEnd)}` : e.ended ? `${clock(e.endedAt)}에 끝남` : `${clock(e.scheduledEnd)} 종료 예정`}{e.mode === 'simulation' || e.name.includes('(시연)') ? ', 시연' : ''}</span>
+        {e.ticketUrl && <a className="mini ticket" style={{ alignSelf: 'flex-start' }} href={e.ticketUrl} target="_blank" rel="noopener noreferrer"><IconTicket size={15} />행사 예매·안내</a>}
       </span>
       {joined
         ? <span className="badge good">참가 중</span>
@@ -49,6 +50,7 @@ export default function Events() {
   const mapRef = useRef(null)
   const loc = useMyLocation(null) // 휴대폰 안에서만 쓰고 서버로 보내지 않는다
   const me = loc.pos
+  const crowd = useNearCrowd(me)
 
   useEffect(() => {
     const t = setTimeout(() => setQuery(q.trim()), 300)
@@ -96,6 +98,7 @@ export default function Events() {
             <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
             <MapRef mapRef={mapRef} />
             <FlyOnce to={me} zoom={13} />
+            <CongestionLayer zones={crowd} />
             {seoul.slice(0, 40).map((e, i) => (
               <CircleMarker key={'s' + i} center={[e.lat, e.lng]} radius={5} pathOptions={{ color: '#fff', weight: 2, fillColor: '#1B2140', fillOpacity: 0.85 }}>
                 <Tooltip>{e.title}</Tooltip>
@@ -120,6 +123,7 @@ export default function Events() {
           </button>
         </div>
         <div style={{ marginBottom: 10 }}>
+          <CongestionLegend data={{ zones: crowd, source: '내 주변, 서울시 실시간 도시데이터' }} />
           <LocationNotice status={loc.status} accuracy={loc.accuracy} onRetry={loc.retry} />
         </div>
         <input className="field strong" type="search" aria-label="행사 검색" placeholder="행사 이름이나 장소로 찾기" value={q} onChange={(e) => setQ(e.target.value)} maxLength={40} />

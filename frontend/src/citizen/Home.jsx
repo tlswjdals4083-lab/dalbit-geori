@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { citizen, role, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
-import { IconAlert, IconBack, IconSun, IconTrain } from '../icons.jsx'
+import { IconAlert, IconBack, IconSun, IconTicket, IconTrain } from '../icons.jsx'
 import { StoreRow, clock } from './parts.jsx'
 import { KEYWORDS } from '../merchant/StoreInfo.jsx'
 import { AreaMap, LeaveCard, groupByStop, hopLabel } from './Area.jsx'
@@ -130,6 +130,9 @@ function EventHome() {
             <b>행사 전이에요.</b> 끝나는 시각에 맞춰 행사장 주변이나 집 가는 길 식당을 미리 예약해 두세요.
             앱에서 시각과 인원을 고르면 바로 확정돼요. 행사 날 20분 넘게 늦으면 자리가 풀려요.
           </p>
+        )}
+        {upcoming && ev.ticketUrl && (
+          <a className="btn ghost" style={{ marginTop: 8, gap: 6 }} href={ev.ticketUrl} target="_blank" rel="noopener noreferrer"><IconTicket size={18} />행사 예매·안내 페이지로 가기</a>
         )}
       </div>
 

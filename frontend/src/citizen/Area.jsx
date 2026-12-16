@@ -1,12 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { Circle, CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import { CONGEST } from './Congestion.jsx'
+import { distM } from './geo.js'
 
 // 행사장 주변(0~2정거장) 역마다 인파 원, 그리고 "지금 나가면" 카드.
 // 목적: "행사장 바로 앞은 붐비니 두 정거장 더 가서 놀자"를 고를 수 있게 한다.
-
-/** 서울 범위의 간이 거리(m) */
-export const distM = (a, b) => Math.hypot((b.lng - a.lng) * 88200, (b.lat - a.lat) * 111000)
 
 /**
  * 내 위치(휴대폰 안에서만 쓰고 서버로 보내지 않음)가 잡히면 그리로 옮긴다.
@@ -35,7 +33,8 @@ export function FlyOnce({ to, zoom }) {
       || distM(prev, to) > 150
     if (!improved) return
     last.current = { lat: to.lat, lng: to.lng, accuracy: to.accuracy ?? null }
-    map.setView([to.lat, to.lng], zoom ?? map.getZoom())
+    map.setView([to.lat, to.lng], zoom ?? map.getZoom(), { animate: false })
+    userMoved.current = false // 방금 확대는 손님이 한 게 아니다(더 정확한 위치가 오면 다시 맞춘다)
   }, [to, map, zoom])
   return null
 }

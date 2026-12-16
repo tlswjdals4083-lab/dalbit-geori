@@ -30,7 +30,7 @@ export function useEvent() {
 export function SimBar({ clock: own }) {
   const { ev: joinedEv, joined } = useEvent()
   const ev = own === undefined ? joinedEv : own
-  if (!ev || ev.mode !== 'simulation' || (own === undefined && joined?.type === 'seoul')) return null // 서울 행사는 실제 시각
+  if (!ev || ev.mode !== 'simulation' || (own === undefined && joined?.type !== 'registered')) return null // 서울 행사나 행사를 고르기 전은 실제 시각
   return (
     <div className="simbar" role="status">
       시연 {clock(ev.nowText)}{ev.simPaused ? ' 멈춤' : ` ${ev.simSpeed}배속`}

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
-import { CongestionLayer, useCongestion } from './Congestion.jsx'
+import { FlyOnce, LocationNotice, MeMarker } from './Area.jsx'
+import { CongestionLayer, CongestionLegend, useCongestion, useNearCrowd } from './Congestion.jsx'
+import { SEOUL, distM } from './geo.js'
+import { useMyLocation } from './location.js'
 import { citizen } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconBack } from '../icons.jsx'
@@ -20,11 +23,6 @@ function FollowPick({ picked }) {
   return null
 }
 
-/** 두 지점 사이 거리(m), 서울 범위에서 쓰는 간이 계산 */
-function meters(a, b) {
-  const x = (b.lng - a.lng) * 88200, y = (b.lat - a.lat) * 111000
-  return Math.hypot(x, y)
-}
 const NEAR_M = 2000 // 누른 곳에서 이 거리 안의 역만 점으로 보여 준다
 
 function ClickCatcher({ onPick }) {
@@ -35,7 +33,11 @@ function ClickCatcher({ onPick }) {
 // 집 방향 정하기: 역 검색 또는 지도에서 집 근처를 누르면 가장 가까운 역. 고르면 동선 두 가지를 바로 보여 주고, 정하면 첫 화면으로.
 // 누른 좌표는 저장하지 않는다(R-21).
 export default function PickDest() {
-  const { ev } = useEvent()
+  const { ev, joined } = useEvent()
+  // 등록 행사를 고르기 전에는 ev가 첫 행사(여의도) 기본값이라, 지도를 내 위치에 맞추고 그 행사 기준 동선·막차는 안 보인다
+  const reg = joined?.type === 'registered'
+  const loc = useMyLocation(null)
+  const crowd = useNearCrowd(reg ? null : loc.pos)
   const nav = useNavigate()
   const [stations, setStations] = useState([])
   const [pin, setPin] = useState(null)
@@ -55,7 +57,7 @@ export default function PickDest() {
   useEffect(() => {
     setRoutes(null)
     setNearStores([])
-    if (picked && ev) citizen.post(`/events/${ev.eventId}/routes`, { destinationStationId: picked.id }).then(setRoutes, () => setRoutes(null))
+    if (picked && ev && reg) citizen.post(`/events/${ev.eventId}/routes`, { destinationStationId: picked.id }).then(setRoutes, () => setRoutes(null))
     // 고른 역 주변(600m)의 달빛거리 가게를 지도에 점으로
     if (picked) citizen.get(`/places/stores?lat=${picked.lat}&lng=${picked.lng}`)
       .then((l) => setNearStores(l.filter((s) => s.hop === 0)), () => setNearStores([]))
@@ -84,7 +86,7 @@ export default function PickDest() {
   }
 
   const focus = pin ?? picked
-  const shown = focus ? stations.filter((s) => s.id === picked?.id || meters(focus, s) <= NEAR_M) : []
+  const shown = focus ? stations.filter((s) => s.id === picked?.id || distM(focus, s) <= NEAR_M) : []
   const q = query.trim().replace(/역$/, '')
   const matches = q
     ? stations.filter((s) => s.name.includes(q)).sort((a, b) => (b.name.startsWith(q) - a.name.startsWith(q)) || a.name.length - b.name.length).slice(0, 8)
@@ -114,9 +116,11 @@ export default function PickDest() {
       </div>
       <div style={{ height: picked ? 220 : 380, transition: 'height .2s' }}>
         {ev && (
-          <MapContainer center={[ev.venueLat, ev.venueLng]} zoom={11} style={{ height: '100%' }} scrollWheelZoom preferCanvas>
+          <MapContainer center={reg ? [ev.venueLat, ev.venueLng] : [SEOUL.lat, SEOUL.lng]} zoom={11} style={{ height: '100%' }} scrollWheelZoom preferCanvas>
             <TileLayer attribution="&copy; OpenStreetMap" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
-            <CongestionLayer zones={cong?.zones} />
+            <CongestionLayer zones={reg ? cong?.zones : crowd} />
+            {!reg && !picked && <FlyOnce to={loc.pos} zoom={13} />}
+            {!reg && <MeMarker me={loc.pos} />}
             <ClickCatcher onPick={onMapPick} />
             <FollowPick picked={picked} />
             {shown.map((s) => (
@@ -133,22 +137,25 @@ export default function PickDest() {
               </CircleMarker>
             ))}
             {pin && <CircleMarker center={pin} radius={5} pathOptions={{ color: '#1A1C23', fillColor: '#1A1C23', fillOpacity: 1 }} />}
-            <CircleMarker center={[ev.venueLat, ev.venueLng]} radius={8} pathOptions={{ color: '#C2410C', fillColor: '#FDBA74', fillOpacity: 1 }}>
+            {reg && <CircleMarker center={[ev.venueLat, ev.venueLng]} radius={8} pathOptions={{ color: '#C2410C', fillColor: '#FDBA74', fillOpacity: 1 }}>
               <Tooltip permanent direction="top">{ev.venue}</Tooltip>
-            </CircleMarker>
+            </CircleMarker>}
           </MapContainer>
         )}
       </div>
       <main className="pad stack" style={{ '--gap': '12px' }}>
+        {!reg && <CongestionLegend data={{ zones: crowd, source: '내 주변, 서울시 실시간 도시데이터' }} />}
+        {!reg && <LocationNotice status={loc.status} accuracy={loc.accuracy} onRetry={loc.retry} />}
+        {!reg && <p className="note">자리 맡기 되는 행사를 먼저 고르면, 행사장에서 집까지 가는 동선과 막차를 보여 드려요.</p>}
         {!picked && <p className="small sub">{error ?? '지도에서 집 근처를 누르면 주변 역이 떠요. 누른 위치는 저장하지 않아요.'}</p>}
         {picked && (
           <>
             <div className="row">
               <span style={{ fontSize: 22, fontWeight: 700 }}>{picked.name}역</span>
-              <span className="stack" style={{ '--gap': '0', alignItems: 'flex-end' }}>
+              {reg && <span className="stack" style={{ '--gap': '0', alignItems: 'flex-end' }}>
                 <span className="small sub">{picked.estimated ? '막차 (어림)' : '막차'}</span>
                 <b className="tarp" style={{ fontSize: 20 }}>{clock(picked.lastTrain)}</b>
-              </span>
+              </span>}
             </div>
             <p className="small" style={{ margin: 0 }}>
               {nearStores.length > 0
@@ -168,14 +175,16 @@ export default function PickDest() {
                 ))}
               </div>
             )}
-            {picked.lastTrainReal
+            {reg && (picked.lastTrainReal
               ? <p className="small sub">{ev.originStation?.name ?? '행사장'}역에서 {clock(picked.lastTrain)}에 타면 {picked.name}역에 {clock(picked.lastTrainArrive)} 도착해요. 갈아타는 시간까지 맞춘 서울시 역 시간표 기준이에요.</p>
-              : picked.estimated && <p className="small sub">이 역은 시간표 자료가 없어 막차를 노선과 갈아타는 횟수로 어림했어요. 역에 붙은 시간표를 한 번 더 확인해 주세요.</p>}
+              : picked.estimated && <p className="small sub">이 역은 시간표 자료가 없어 막차를 노선과 갈아타는 횟수로 어림했어요. 역에 붙은 시간표를 한 번 더 확인해 주세요.</p>)}
           </>
         )}
       </main>
       <footer className="foot">
-        <button className="btn" disabled={!picked} onClick={confirm}>{picked ? `${picked.name}역으로 정하기` : '역을 골라 주세요'}</button>
+        {reg
+          ? <button className="btn" disabled={!picked} onClick={confirm}>{picked ? `${picked.name}역으로 정하기` : '역을 골라 주세요'}</button>
+          : <button className="btn" onClick={() => nav('/events')}>행사 고르러 가기</button>}
       </footer>
     </Phone>
   )

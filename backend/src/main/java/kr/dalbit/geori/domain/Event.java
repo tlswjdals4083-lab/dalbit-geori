@@ -18,6 +18,8 @@ public class Event {
   /** 실시간 도시데이터 장소 이름: 행사장 쪽, 출발역 쪽 */
   public String cityArea;
   public String originCityArea;
+  /** 행사 자체의 예매·안내 페이지(없으면 버튼을 안 보인다) */
+  public String ticketUrl;
   /** 행사 시작. 실시간 행사는 행정 화면에서 시작·종료를 정한다. */
   public LocalDateTime scheduledStart;
   public LocalDateTime scheduledEnd;
