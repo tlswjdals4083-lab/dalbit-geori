@@ -72,6 +72,22 @@ Windows 방화벽 창이 뜨면 Node.js를 허용해야 합니다. 회사·학�
 - 행사 종료 감지는 검증 중입니다. 감지 시각을 기록만 하고, 실제 종료 처리는 담당자가 행정 화면에서 합니다.
 - 화면은 몇 초마다 서버에 다시 물어 새로 고칩니다.
 
+### 미리 받아 둔 데이터의 출처와 수집 기간
+
+아래는 모두 서울 열린데이터광장(data.seoul.go.kr) 자료입니다.
+
+| 데이터 | 자료 기준 기간 | 수집한 날 | 쓰는 곳 |
+|---|---|---|---|
+| 지하철 역별 열차 시간표(`SearchSTNTimeTableByIDService`) | 토요일 시간표 | 2026.11.25 | 막차 계산, `backend/seed/timetable/` |
+| 역사마스터(`subwayStationMaster`), 노선별 역 정보(`SearchSTNBySubwayLineInfo`) | 수집일 현재 | 2026.11.25 | 역 위치와 경로, `backend/seed/seoul/` |
+| 역별 시간대별 승하차 인원(`CardSubwayTime`) | 2026년 8월 | 2026.11.28 | 역 대기 어림, `backend/seed/seoul/subway_hourly.json` |
+| 역별 일별 승하차 인원(`CardSubwayStatsNew`) | 2026.9.5(불꽃축제)와 비교한 토요일 8.22, 8.29, 9.12, 9.19 | 2026.11.25 이전 | 역별 승차 배수(여의도 2.9배 등) |
+| 상권분석서비스 추정매출, 행정동(OA-22175) | 2025년 3분기 | 2026.11.25 이전 | 달빛야장 후보지 |
+| 행정동 단위 서울 생활인구(OA-14991) | 2025년 9월 | 2026.11.25 이전 | 달빛야장 후보지의 밤 인구 |
+| 실시간 도시데이터(OA-21285), 잠실 공연 시험 기록 | 2026.12.5 17:00~21:49 | 2026.12.5 | 행사 종료 감지 규칙 검증 |
+
+실시간 도시데이터, 문화행사 정보, 일반음식점 인허가, 다른 요일의 시간표는 미리 받아 두지 않고 서버가 실행 중에 받아 옵니다.
+
 ## 배포 및 CI/CD
 
 운영 환경은 **Ubuntu 미니PC (Docker: Spring Boot + PostgreSQL 16, DuckDNS + Caddy HTTPS)** 백엔드(`https://dalbit.ser5tack.duckdns.org`)와 **Vercel (화면, PWA)** 프론트엔드(`https://dalbit-geori.vercel.app`)로 구성되어 있습니다. 자세한 배포·운영 순서는 [DEPLOY.md](DEPLOY.md)에 있습니다.
