@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ask } from '../ask.js'
 import { citizen } from '../api.js'
 import { clock } from './parts.jsx'
 
@@ -10,7 +11,7 @@ export function ReserveBox({ s, eventId, booking, onChange }) {
   const [error, setError] = useState(null)
 
   async function cancel() {
-    if (!window.confirm(`${s.name} 예약을 취소할까요?`)) return
+    if (!await ask(`${s.name} 예약을 취소할까요?`)) return
     try {
       await citizen.del(`/events/${eventId}/prebook/${s.storeId}`)
       setError(null)

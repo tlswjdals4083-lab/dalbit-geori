@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { askText } from '../ask.js'
 import { admin, adminToken, usePoll } from '../api.js'
 import AdminLayout from './AdminLayout.jsx'
 
@@ -53,27 +54,27 @@ export default function Stores() {
 
   const toggleBenefit = (s) => run(async () => {
     if (s.benefitHidden) return admin.patch(`/stores/${s.storeId}`, { benefitHidden: false })
-    const reason = window.prompt(`[${s.name}] 혜택 문구를 숨기는 이유를 한 줄 적어 주세요`)
+    const reason = await askText(`[${s.name}] 혜택 문구를 숨기는 이유를 한 줄 적어 주세요`)
     if (reason === null) return
     return admin.patch(`/stores/${s.storeId}`, { benefitHidden: true, reason })
   })
 
   const toggleActive = (s) => run(async () => {
     if (!s.active) return admin.patch(`/stores/${s.storeId}`, { status: 'active' })
-    const reason = window.prompt(`[${s.name}] 참여를 멈추는 이유를 적어 주세요. 추천과 대기에서 바로 빠져요`)
+    const reason = await askText(`[${s.name}] 참여를 멈추는 이유를 적어 주세요. 추천과 대기에서 바로 빠져요`)
     if (reason === null) return
     return admin.patch(`/stores/${s.storeId}`, { status: 'inactive', reason })
   })
 
   const verify = (s, ok) => run(async () => {
     if (ok) return admin.patch(`/stores/${s.storeId}`, { verify: 'verified' })
-    const reason = window.prompt(`[${s.name}] 반려 이유 (사장님 화면에 보여요)`)
+    const reason = await askText(`[${s.name}] 반려 이유 (사장님 화면에 보여요)`)
     if (reason === null) return
     return admin.patch(`/stores/${s.storeId}`, { verify: 'rejected', reason })
   })
 
   const reissue = (s) => run(async () => {
-    const reason = window.prompt(`[${s.name}] 새 링크를 만드는 이유 (예: 분실, 유출 의심). 이전 링크는 바로 막혀요`)
+    const reason = await askText(`[${s.name}] 새 링크를 만드는 이유 (예: 분실, 유출 의심). 이전 링크는 바로 막혀요`)
     if (reason === null) return
     const r = await admin.post(`/stores/${s.storeId}/merchant-link`, { reason })
     setIssued({ name: s.name, url: window.location.origin + r.path })

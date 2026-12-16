@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ask } from '../ask.js'
 import { citizen } from '../api.js'
 import { Phone } from '../event.jsx'
 import { IconBack } from '../icons.jsx'
@@ -10,7 +11,7 @@ export default function Privacy() {
   const [done, setDone] = useState(false)
 
   async function wipe() {
-    if (!window.confirm('자리 맡기, 대기, 고른 역 기록을 모두 지울까요? 되돌릴 수 없어요.')) return
+    if (!await ask('자리 맡기, 대기, 고른 역 기록을 모두 지울까요? 되돌릴 수 없어요.')) return
     await citizen.del('/me')
     setDone(true)
   }

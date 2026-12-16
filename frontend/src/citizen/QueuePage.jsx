@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ask } from '../ask.js'
 import { citizen, mmss, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import PushOptIn from './PushOptIn.jsx'
@@ -23,7 +24,7 @@ export default function QueuePage() {
   const { ev } = useEvent()
   const nav = useNavigate()
   const [error, setError] = useState(null)
-  const [q] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/queue/me`) : Promise.resolve(null)), 2000, [ev?.eventId])
+  const [q, loadError] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/queue/me`) : Promise.resolve(null)), 2000, [ev?.eventId])
   const trip = useTrip(ev)
   const geo = useStoreGeo(ev, q?.storeId)
   const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null)
@@ -35,6 +36,9 @@ export default function QueuePage() {
     if (q?.status === 'accepted') nav('/hold', { replace: true })
   }, [q?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 줄에서 이미 빠졌는데 이 화면을 다시 열면 내 자리로
+  useEffect(() => { if (loadError?.code === 'QUEUE_NOT_FOUND') nav('/mine', { replace: true }) }, [loadError?.code]) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function accept() {
     try {
       await citizen.post(`/queue/${q.queueId}/accept`)
@@ -45,9 +49,13 @@ export default function QueuePage() {
   }
 
   async function leave() {
-    if (!window.confirm('줄에서 빠질까요?')) return
-    await citizen.del(`/queue/${q.queueId}`)
-    nav('/home', { replace: true })
+    if (!await ask('줄에서 빠질까요?')) return
+    try {
+      await citizen.del(`/queue/${q.queueId}`)
+      nav('/home', { replace: true })
+    } catch (e) {
+      setError(e.message)
+    }
   }
 
   if (!q) return <Phone tabs><main className="pad sub">불러오는 중이에요</main></Phone>

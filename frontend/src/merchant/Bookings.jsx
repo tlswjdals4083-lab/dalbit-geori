@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ask } from '../ask.js'
 import { usePoll } from '../api.js'
 import { clock } from '../citizen/parts.jsx'
 import { Phone } from '../event.jsx'
@@ -24,8 +25,8 @@ export default function Bookings({ api }) {
     setTick((t) => t + 1)
   }
   const setTeams = (n) => run(async () => setMe(await api.put('/store', { preBookTeams: n })))
-  const cancel = (b) => {
-    if (!window.confirm(`${day(b.date)} ${clock(b.bookAt)} ${b.partySize}명 예약을 취소할까요? 손님 화면에 "가게 사정으로 취소됐어요"로 보여요.`)) return
+  const cancel = async (b) => {
+    if (!await ask(`${day(b.date)} ${clock(b.bookAt)} ${b.partySize}명 예약을 취소할까요? 손님 화면에 "가게 사정으로 취소됐어요"로 보여요.`)) return
     run(() => api.del(`/prebook/${b.bookingId}`))
   }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ask } from '../ask.js'
 import { citizen } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconBack, IconSeat } from '../icons.jsx'
@@ -13,20 +14,23 @@ export default function Mine() {
   const [empty, setEmpty] = useState(false)
   const [books, setBooks] = useState([]) // 행사 전에 미리 예약해 둔 가게
   const [scan, setScan] = useState(null) // QR로 방문 확인할 예약
-  const [msg, setMsg] = useState(null)
-  const load = () => ev && citizen.get(`/events/${ev.eventId}/prebook/me`).then(setBooks).catch(() => {})
+  const { state } = useLocation() // 휴대폰 카메라로 예약한 가게 QR을 찍고 온 경우의 결과
+  const [msg, setMsg] = useState(state?.msg ?? null)
+  const load = () => citizen.get(`/events/${ev.eventId}/prebook/me`).then((b) => { setBooks(b); return b }).catch(() => [])
 
   useEffect(() => {
     if (!ev) return
-    load()
     ;(async () => {
-      const [h, q] = await Promise.all([
+      const [b, h, q] = await Promise.all([
+        load(),
         citizen.get(`/events/${ev.eventId}/holds/me`).catch(() => null),
         citizen.get(`/events/${ev.eventId}/queue/me`).catch(() => null),
       ])
+      if (state?.msg) return setEmpty(true)
       if (h?.status === 'held') return nav('/hold', { replace: true })
       if (q?.status === 'waiting' || q?.status === 'offered') return nav('/queue', { replace: true })
-      if (h?.status === 'visited') return nav('/hold', { replace: true })
+      // 다른 가게에 다녀왔어도 아직 안 간 예약이 있으면 여기서 QR을 찍게 남는다
+      if (h?.status === 'visited' && !b.some((x) => !x.visited && !x.cancelled)) return nav('/hold', { replace: true })
       setEmpty(true)
     })()
   }, [ev?.eventId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -44,7 +48,7 @@ export default function Mine() {
   }
 
   async function cancel(b) {
-    if (!window.confirm(`${b.name} 예약을 취소할까요?`)) return
+    if (!await ask(`${b.name} 예약을 취소할까요?`)) return
     try {
       await citizen.del(`/events/${ev.eventId}/prebook/${b.storeId}`)
       setMsg(`${b.name} 예약을 취소했어요`)

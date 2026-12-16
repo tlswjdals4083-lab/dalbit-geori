@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ask } from '../ask.js'
 import { citizen, mmss, usePoll } from '../api.js'
 import { IconBack, IconGift } from '../icons.jsx'
 import { Phone, useEvent } from '../event.jsx'
@@ -72,17 +73,28 @@ export default function HoldPage() {
   const visit = () => visitWith(h.qrCodeForDemo)
   const scanned = useRef(false)
   useEffect(() => {
-    if (!code || scanned.current || !h) return
+    if (!code || scanned.current || !(h || loadError?.code === 'HOLD_NOT_FOUND')) return
     scanned.current = true
-    nav('/hold', { replace: true })
-    if (h.status !== 'held') return
-    visitWith(code) // 미리 맡은 자리도 가게에 왔으면 바로 방문 확인(행사 중에 먼저 와도 된다)
-  }, [code, h]) // eslint-disable-line react-hooks/exhaustive-deps
+    ;(async () => {
+      const storeId = Number(code.match(/^S(\d+)-/)?.[1])
+      const held = h?.status === 'held'
+      if (!(held && h.storeId === storeId)) { // 맡은 자리가 이 가게가 아니면 미리 예약한 가게인지 본다
+        const b = (await citizen.get(`/events/${ev.eventId}/prebook/me`).catch(() => [])).find((x) => x.storeId === storeId)
+        if (b) {
+          const msg = await citizen.post(`/events/${ev.eventId}/prebook/${storeId}/visit`, { qrCode: code }).then(() => `${b.name} 방문을 확인했어요`, (e) => e.message)
+          return nav('/mine', { replace: true, state: { msg } })
+        }
+      }
+      if (!h) return // 맡은 자리도 예약도 없음: 아래 안내 화면
+      nav('/hold', { replace: true })
+      if (held) visitWith(code) // 미리 맡은 자리도 가게에 왔으면 바로 방문 확인(행사 중에 먼저 와도 된다)
+    })()
+  }, [code, h, loadError?.code]) // eslint-disable-line react-hooks/exhaustive-deps
   const depart = call(() => citizen.post(`/holds/${h.holdId}/depart`))
   const onScan = (qr) => { setScanning(false); visitWith(qr) }
 
   async function cancel() {
-    if (!window.confirm('맡아 둔 자리를 풀까요? 다른 사람에게 바로 넘어가요.')) return
+    if (!await ask('맡아 둔 자리를 풀까요? 다른 사람에게 바로 넘어가요.')) return
     setError(null)
     try {
       await citizen.del(`/holds/${h.holdId}`)
@@ -102,7 +114,7 @@ export default function HoldPage() {
         </header>
         <main className="pad stack" style={{ '--gap': '12px' }}>
           <h1 style={{ fontSize: 22 }}>맡아 둔 자리가 없어요</h1>
-          <p className="sub">{code ? '가게 QR은 자리를 맡은 휴대폰으로 찍어 주세요.' : '가게를 골라 자리를 맡아 보세요.'}</p>
+          <p className="sub">{code ? '자리를 맡은 휴대폰이라면, 자리를 맡은 앱(또는 브라우저)을 열어 내 자리에서 QR을 찍어 주세요.' : '가게를 골라 자리를 맡아 보세요.'}</p>
           <button className="btn" onClick={() => nav('/home', { replace: true })}>가게 보러 가기</button>
         </main>
       </Phone>

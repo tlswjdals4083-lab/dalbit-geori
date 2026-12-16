@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ask } from '../ask.js'
 import { admin, adminToken, usePoll } from '../api.js'
 
 // 행정 대시보드의 행사 운영 패널들: 행사 시간, 분산 혜택 효과 비교, 정산, 운영 상태, 종료 감지 검증
@@ -36,7 +37,7 @@ export function SchedulePanel({ id, st, onSaved }) {
   async function save() {
     setMsg(null)
     if (!start || !end) return setMsg('시작·종료 시각을 골라 주세요')
-    if (mode !== st?.mode && !window.confirm('방식을 바꾸면 이 행사의 자리 맡기·방문·대기 기록이 지워져요. 바꿀까요?')) return
+    if (mode !== st?.mode && !await ask('방식을 바꾸면 이 행사의 자리 맡기·방문·대기 기록이 지워져요. 바꿀까요?')) return
     setBusy(true)
     try {
       onSaved(await admin.put(`/events/${id}/schedule`, { mode, startAt: start, endAt: end }))
@@ -77,7 +78,7 @@ export function ExperimentCard({ id, st, onSaved }) {
   const [x, error] = usePoll(() => (id ? admin.get(`/events/${id}/experiment`) : Promise.resolve(null)), 5000, [id])
   async function toggle() {
     const on = !st?.perkTest
-    if (on && !window.confirm('효과 비교를 켜면 손님의 절반은 분산 혜택을 보지 않아요. 켤까요?')) return
+    if (on && !await ask('효과 비교를 켜면 손님의 절반은 분산 혜택을 보지 않아요. 켤까요?')) return
     onSaved(await admin.put(`/events/${id}/perk-test`, { on }))
   }
   const rate = (v) => (v == null ? '-' : `${v}%`)

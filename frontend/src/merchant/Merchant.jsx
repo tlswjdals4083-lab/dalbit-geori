@@ -482,7 +482,7 @@ function StoreQr({ code, name }) {
         <div className="qrbox">
           {src ? <img src={src} alt={`${name} 방문 확인 QR`} width={220} height={220} /> : <span className="sub small">QR을 만드는 중이에요</span>}
           <b>{name}</b>
-          <span className="small sub">손님이 도착하면 휴대폰 카메라로 이 QR을 찍어요. 찍으면 자리가 확정되고 혜택 화면이 떠요.</span>
+          <span className="small sub">손님이 도착하면 달빛거리 앱의 '내 자리'에서 이 QR을 찍어요. 찍으면 방문이 확인돼요.</span>
         </div>
       )}
     </div>

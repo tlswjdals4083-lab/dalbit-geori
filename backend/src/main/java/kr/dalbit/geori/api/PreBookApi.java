@@ -163,6 +163,7 @@ public class PreBookApi {
     String d = CitizenApi.device(dev);
     Event e = events.get(eventId);
     if ("upcoming".equals(EventsApi.phase(e))) throw ApiException.conflict("NOT_EVENT_DAY", "방문 확인은 행사 날 가게에서 해요");
+    stores.lock(storeId); // 예약을 읽기 전에 잠가서, QR이 두 번 들어와도 방문을 한 번만 센다
     Booking b = bookings.findByEventIdAndStoreIdAndDeviceId(e.id, storeId, d)
         .orElseThrow(() -> ApiException.notFound("BOOKING_NOT_FOUND", "이 가게 예약 기록이 없어요"));
     Store s = store(storeId);

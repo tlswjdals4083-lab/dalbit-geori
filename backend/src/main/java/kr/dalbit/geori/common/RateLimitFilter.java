@@ -21,7 +21,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class RateLimitFilter extends OncePerRequestFilter {
   /** 이름 → [한도, 창 길이(초)] */
   static final Map<String, int[]> RULES = Map.of(
-      "ip", new int[] {600, 60},        // 모든 API, IP 하나당 1분에 600번
+      "ip", new int[] {6000, 60},       // 모든 API, IP 하나당 1분에 6000번(한 대가 1분에 45번쯤 새로 고쳐서, 같은 와이파이 130대까지)
       "hold-ip", new int[] {60, 60},    // 자리 맡기·줄 서기, IP 하나당 1분에 60번
       "hold-dev", new int[] {6, 60},    // 자리 맡기·줄 서기, 기기 하나당 1분에 6번
       "consent-ip", new int[] {300, 3600}); // 새 기기 등록(동의), IP 하나당 1시간에 300번

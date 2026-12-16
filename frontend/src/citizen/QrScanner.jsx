@@ -24,7 +24,7 @@ export default function QrScanner({ onCode, onClose }) {
     let stream = null, timer = null, stopped = false
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    const detector = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null
+    let detector = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null
 
     async function read() {
       const v = video.current
@@ -32,8 +32,9 @@ export default function QrScanner({ onCode, onClose }) {
       let text = null
       try {
         if (detector) {
-          const r = await detector.detect(v)
-          text = r[0]?.rawValue ?? null
+          const r = await detector.detect(v).catch(() => null)
+          if (r) text = r[0]?.rawValue ?? null
+          else detector = null // 내장 인식기가 있어도 못 쓰는 기기: 다음 장부터 jsQR로
         } else {
           const w = Math.min(640, v.videoWidth), h = Math.round(v.videoHeight * (w / v.videoWidth))
           canvas.width = w
@@ -42,7 +43,7 @@ export default function QrScanner({ onCode, onClose }) {
           text = jsQR(ctx.getImageData(0, 0, w, h).data, w, h)?.data ?? null
         }
       } catch { /* 한 장 못 읽으면 다음 장 */ }
-      if (!text) return
+      if (!text || stopped) return // 앞 장에서 이미 읽었으면 두 번 보내지 않는다
       const code = storeCode(text)
       if (code) { stopped = true; done.current(code) } else setBad(true)
     }

@@ -210,11 +210,12 @@ public class SeatService {
   @Transactional
   public Hold visit(Event e, String device, Long holdId, String qrCode) {
     LocalDateTime now = EventService.now(e);
-    Hold h = holds.findById(holdId).filter(x -> x.deviceId.equals(device))
+    Hold h = holds.lock(holdId).filter(x -> x.deviceId.equals(device))
         .orElseThrow(() -> ApiException.notFound("HOLD_NOT_FOUND", "맡아 둔 자리를 찾을 수 없어요"));
-    if (!"held".equals(h.status) || !h.expiresAt.isAfter(now)) throw new ApiException(org.springframework.http.HttpStatus.GONE, "HOLD_EXPIRED", "자리 맡기 시간이 지났어요");
     Store s = store(h.storeId);
     if (!s.qrCode.equals(qrCode)) throw ApiException.bad("QR_MISMATCH", "이 가게의 QR이 아니에요");
+    if ("visited".equals(h.status)) return h; // 같은 QR을 또 찍음: 이미 확인됨
+    if (!"held".equals(h.status) || !h.expiresAt.isAfter(now)) throw new ApiException(org.springframework.http.HttpStatus.GONE, "HOLD_EXPIRED", "자리 맡기 시간이 지났어요");
     StoreDay d = days.lock(e.id, h.storeId).orElseThrow();
     h.status = "visited";
     d.freeTables = Math.max(0, d.freeTables - 1);

@@ -55,7 +55,7 @@ function TabBar() {
 function OfflineBar() {
   const { error } = useEvent() ?? {}
   if (!error) return null
-  return <div className="offlinebar" role="alert">{error.code === 'NETWORK' ? '서버에 연결하는 중이에요. 쉬던 서버가 깨어나는 데 1분쯤 걸릴 수 있어요' : error.message}</div>
+  return <div className="offlinebar" role="alert">{error.code === 'NETWORK' ? '서버에 다시 연결하는 중이에요. 계속되면 인터넷 연결을 확인해 주세요' : error.message}</div>
 }
 
 export function Phone({ children, tabs = false, clock, className = '' }) {

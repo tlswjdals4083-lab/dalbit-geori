@@ -69,6 +69,11 @@ public final class Repos {
   }
 
   public interface HoldRepo extends JpaRepository<Hold, Long> {
+    /** 방문 확인: QR이 두 번 잇달아 들어와도 빈 테이블을 한 번만 뺀다 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select h from Hold h where h.id = :id")
+    Optional<Hold> lock(@Param("id") Long id);
+
     Optional<Hold> findFirstByStoreIdAndStatusOrderByIdDesc(Long storeId, String status);
 
     Optional<Hold> findFirstByStoreIdOrderByIdDesc(Long storeId);

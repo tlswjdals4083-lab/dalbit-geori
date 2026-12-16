@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ask } from '../ask.js'
 import { citizen, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconBack, IconClock, IconGift, IconPeople, IconPin, IconWon, Thumb } from '../icons.jsx'
@@ -27,7 +28,7 @@ export default function StoreDetail() {
       nav(kind === 'hold' ? '/hold' : '/queue')
     } catch (e) {
       if (e.code === 'HOLD_ELSEWHERE') {
-        if (window.confirm(`${e.message}.\n자리는 한 곳만 맡을 수 있어요. 그 자리를 취소하고 여기에 맡을까요?`)) return act(kind, true)
+        if (await ask(`${e.message}.\n자리는 한 곳만 맡을 수 있어요. 그 자리를 취소하고 여기에 맡을까요?`)) return act(kind, true)
         return
       }
       if (e.code === 'HOLD_EXISTS') return nav('/hold')

@@ -63,6 +63,16 @@ assert.ok(live.settlement && typeof live.settlement.visits === 'number', '사장
 await m('POST', '/merchant/live', { full: false })
 step('꽉 찬 가게도 목록에 남아 줄을 받고, 사장님 화면에 정산 요약')
 
+// QR이 잇달아 두 번 들어와도(카메라가 두 장을 읽음) 빈 테이블은 하나만 줄고, 다른 가게 QR은 막힌다
+const mine = await g1('GET', `/events/${eid}/holds/me`)
+assert.equal((await fails(() => g1('POST', `/holds/${mine.holdId}/visit`, { qrCode: 'S0-wrong-code' })))?.body?.code, 'QR_MISMATCH')
+const freeOf = async () => (await client({ 'X-Merchant-Token': `demo-store-${B.storeId}` })('GET', '/merchant/live')).freeTables
+const freeBefore = await freeOf()
+const twice = await Promise.all([1, 2, 3].map(() => g1('POST', `/holds/${mine.holdId}/visit`, { qrCode: mine.qrCodeForDemo })))
+assert.ok(twice.every((h) => h.status === 'visited'))
+assert.equal(await freeOf(), freeBefore - 1)
+step('가게 QR: 다른 가게 QR은 막고, 여러 번 찍어도 방문은 한 번')
+
 // 3. 기기당 자리 맡기 요청 제한(1분에 6번)
 let limited = null
 for (let i = 0; i < 8 && !limited; i++) {

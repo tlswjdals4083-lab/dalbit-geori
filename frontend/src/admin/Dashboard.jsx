@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
+import { ask } from '../ask.js'
 import { admin, adminToken, usePoll } from '../api.js'
 import { useEvent } from '../event.jsx'
 import AdminLayout from './AdminLayout.jsx'
@@ -25,7 +26,7 @@ export default function Dashboard() {
 
   async function sim(action, extra = {}) {
     setMsg(null)
-    if (action === 'reset' && !window.confirm('처음으로 돌릴까요? 이 행사의 자리 맡기·방문·대기 기록이 지워져요.')) return
+    if (action === 'reset' && !await ask('처음으로 돌릴까요? 이 행사의 자리 맡기·방문·대기 기록이 지워져요.')) return
     try {
       const status = await admin.post(`/events/${id}/simulation`, { action, ...extra })
       setSum({ ...sum, status })
@@ -35,7 +36,7 @@ export default function Dashboard() {
   }
 
   async function endNow() {
-    if (!window.confirm('지금을 행사 종료 시각으로 정하고 알림을 보내기 시작할까요? 되돌릴 수 없어요.')) return
+    if (!await ask('지금을 행사 종료 시각으로 정하고 알림을 보내기 시작할까요? 되돌릴 수 없어요.')) return
     try {
       const status = await admin.post(`/events/${id}/end`)
       if (status?.eventId) setSum({ ...sum, status })
