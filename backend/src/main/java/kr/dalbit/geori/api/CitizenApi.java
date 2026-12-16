@@ -415,7 +415,7 @@ public class CitizenApi {
         .orElse(new RouteStops(List.of(), Set.of()));
     List<String> stops = route.names();
     List<Station> stopStations = allStations.stream().filter(st -> stops.contains(st.name)).toList(); // 역이 많아져도 거리 계산은 이 역들만
-    boolean pre = "upcoming".equals(EventsApi.phase(e)); // 행사 전: 자리 대신 미리 예약(예약 페이지·전화)
+    boolean pre = "upcoming".equals(EventsApi.phase(e)); // 행사 전: 자리 대신 미리 예약
     Map<Long, String> signature = new HashMap<>(); // 가게별 대표 메뉴(안주 취향으로 고르는 손님용)
     menus.findAll().stream().filter(x -> x.signature).forEach(x -> signature.putIfAbsent(x.storeId, x.name));
     List<Map<String, Object>> out = new ArrayList<>();
@@ -471,9 +471,11 @@ public class CitizenApi {
       m.put("reviewCount", reviews.countByStoreId(s.id));
       dest.ifPresent(st -> m.put("stayUntil", Util.hhmm(recs.stayUntil(e, s, st))));
       if (pre) {
-        m.put("reserveUrl", s.reserveUrl);
-        m.put("reservePhone", s.contactPhone);
-        m.put("bookAt", Util.hhmm(PreBookApi.bookAtMin(e, s, atHome ? stop : -1)));
+        int at = PreBookApi.bookAtMin(e, s, atHome ? stop : -1);
+        m.put("bookAt", Util.hhmm(at));
+        m.put("bookSlots", PreBookApi.slots(at, s.lastOrderMin).stream().map(Util::hhmm).toList());
+        m.put("preBook", PreBookApi.teams(s) > 0);
+        m.put("bookLeft", Math.max(0, PreBookApi.teams(s) - bookings.findByEventIdAndStoreIdAndCancelledAtIsNull(e.id, s.id).size()));
       }
       if (!atHome && !pre) {
         int limit = dest.map(st -> recs.stayUntil(e, s, st)).orElse(s.lastOrderMin);

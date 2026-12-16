@@ -1,4 +1,4 @@
-import { admin, usePoll } from '../api.js'
+import { admin, adminToken, usePoll } from '../api.js'
 import AdminLayout from './AdminLayout.jsx'
 
 // A2 달빛야장 후보 (F-A08, F-A09). 밥집 매출이 크고 밤 인구가 있는데 밤 9시 이후 매출 비중이 낮은 동.
@@ -28,7 +28,7 @@ export default function Sites() {
                 <td className="num tarp" style={{ fontWeight: 700 }}>{r.share}</td>
                 <td className="num">{r.pop}</td>
                 <td style={{ paddingLeft: 16 }}>
-                  <input type="checkbox" aria-label={`${r.name} 현장 확인함`} checked={r.checked} onChange={() => toggle(r)} style={{ width: 20, height: 20, accentColor: 'var(--tarp)' }} />
+                  <input type="checkbox" aria-label={`${r.name} 현장 확인함`} checked={r.checked} disabled={!adminToken()} onChange={() => toggle(r)} style={{ width: 20, height: 20, accentColor: 'var(--tarp)' }} />
                 </td>
               </tr>
             ))}

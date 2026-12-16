@@ -53,7 +53,7 @@ function EventHome() {
   const [area] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/area`) : Promise.resolve(null)), 10000, [ev?.eventId])
   const loc = useMyLocation(null)
   const me = loc.pos
-  // 행사 전: 자리 대신 미리 예약(예약 페이지·전화로 하고 "예약했어요"로 남김)
+  // 행사 전: 자리 대신 앱에서 바로 미리 예약
   const upcoming = ev?.phase === 'upcoming'
   const [tick, setTick] = useState(0)
   const [bookings] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/prebook/me`) : Promise.resolve(null)), 30000, [ev?.eventId, tick])
@@ -128,7 +128,7 @@ function EventHome() {
         {upcoming && (
           <p className="note" style={{ marginTop: 8 }}>
             <b>행사 전이에요.</b> 끝나는 시각에 맞춰 행사장 주변이나 집 가는 길 식당을 미리 예약해 두세요.
-            예약은 각 가게의 예약 페이지(네이버 예약·캐치테이블)나 전화로 하고, 예약했으면 "예약했어요"로 남겨 두세요.
+            앱에서 시각과 인원을 고르면 바로 확정돼요. 행사 날 20분 넘게 늦으면 자리가 풀려요.
           </p>
         )}
       </div>
@@ -166,6 +166,7 @@ function EventHome() {
         {showClosed && <div style={{ opacity: 0.5 }}>{closed.map((s) => <StoreRow key={s.storeId} s={s} />)}</div>}
         <div className="homefoot">
           <button className="linkbtn" onClick={() => { role.set('merchant'); nav(role.token() ? `/m/${role.token()}` : '/owner') }}>사장님이세요?</button>
+          <Link to="/admin">행정 화면 둘러보기</Link>
           {canInstall && <button className="linkbtn" onClick={install}>앱으로 설치</button>}
           <Link to="/privacy">개인정보 처리방침</Link>
         </div>

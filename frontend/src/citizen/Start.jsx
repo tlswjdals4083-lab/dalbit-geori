@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { citizen, joinedStore, role } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
-import { IconPerson, IconShop } from '../icons.jsx'
+import { IconChart, IconPerson, IconShop } from '../icons.jsx'
 import { useInstall } from '../install.js'
 
 // 앱 첫 화면: 손님인지 사장님인지 고른다. 한 번 고르면 기억해서 다음부터는 바로 그 화면으로.
@@ -51,6 +51,13 @@ export default function Start() {
             <span className="stack" style={{ '--gap': '2px', flex: 1, textAlign: 'left' }}>
               <b style={{ fontSize: 18 }}>사장님으로 시작</b>
               <span className="small sub">오늘 손님 받기, 빈 테이블 알리기</span>
+            </span>
+          </button>
+          <button className="rolecard" onClick={() => nav('/admin')}>
+            <span className="rolecard-icon" style={{ background: 'var(--wash)', color: 'var(--sub)' }}><IconChart size={28} /></span>
+            <span className="stack" style={{ '--gap': '2px', flex: 1, textAlign: 'left' }}>
+              <b style={{ fontSize: 18 }}>행정 화면 둘러보기</b>
+              <span className="small sub">로그인 없이 행사 집계 보기</span>
             </span>
           </button>
         </div>

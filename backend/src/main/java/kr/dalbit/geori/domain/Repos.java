@@ -42,6 +42,11 @@ public final class Repos {
 
   public interface StoreRepo extends JpaRepository<Store, Long> {
     List<Store> findAllByOrderByNameAsc();
+
+    /** 미리 예약 팀 수를 셀 때: 두 명이 동시에 마지막 자리를 예약해도 한 명만 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Store s where s.id = :id")
+    Optional<Store> lock(@Param("id") Long id);
   }
 
   public interface MerchantLinkRepo extends JpaRepository<MerchantLink, Long> {
@@ -146,6 +151,11 @@ public final class Repos {
 
     long countByEventIdAndStoreIdAndType(Long eventId, Long storeId, String type);
 
+    /** 집 방향을 고른 사람 중 가게 방문이 확인된 기기 수(비율이 100%를 넘지 않게 같은 사람들 안에서 센다) */
+    @Query("select count(distinct a.deviceId) from Activity a where a.eventId = :eventId and a.type = 'visit'"
+        + " and exists (select 1 from Trip t where t.eventId = a.eventId and t.deviceId = a.deviceId)")
+    long visitorsWithTrip(@Param("eventId") Long eventId);
+
     /** 최근 몇 분 동안 이 가게를 본 다른 기기 수 (노출 상한, R-05). */
     @Query(
         "select count(distinct a.deviceId) from Activity a where a.eventId = :eventId and"
@@ -183,6 +193,11 @@ public final class Repos {
     List<Booking> findByEventIdAndDeviceIdOrderByBookAtMinAsc(Long eventId, String deviceId);
 
     List<Booking> findByEventId(Long eventId);
+
+    /** 살아 있는 예약(가게가 취소하지 않은 것) */
+    List<Booking> findByEventIdAndStoreIdAndCancelledAtIsNull(Long eventId, Long storeId);
+
+    List<Booking> findByStoreIdOrderByBookAtMinAsc(Long storeId);
 
     void deleteByDeviceId(String deviceId);
   }

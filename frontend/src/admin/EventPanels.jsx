@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { admin, usePoll } from '../api.js'
+import { admin, adminToken, usePoll } from '../api.js'
 
 // 행정 대시보드의 행사 운영 패널들: 행사 시간, 분산 혜택 효과 비교, 정산, 운영 상태, 종료 감지 검증
 
@@ -84,7 +84,7 @@ export function ExperimentCard({ id, st, onSaved }) {
   return (
     <section className="stack">
       <div className="row"><h2 style={{ fontSize: 18 }}>분산 혜택 효과 비교</h2>
-        <button className="btn ghost small" onClick={toggle}>{st?.perkTest ? '비교 끄기' : '비교 켜기'}</button></div>
+        {adminToken() && <button className="btn ghost small" onClick={toggle}>{st?.perkTest ? '비교 끄기' : '비교 켜기'}</button>}</div>
       <p className="small sub">{x?.note ?? (error ? error.message : '')}</p>
       <div className="tablewrap"><table>
         <thead><tr><th>묶음</th><th className="num">자리 맡기</th><th className="num">1~2정거장</th><th className="num">방문 확인</th><th className="num">1~2정거장</th></tr></thead>
@@ -110,7 +110,7 @@ export function SettlementCard({ id }) {
   }
   return (
     <section className="stack">
-      <div className="row"><h2 style={{ fontSize: 18 }}>정산</h2><button className="btn ghost small" onClick={download}>정산표 받기</button></div>
+      <div className="row"><h2 style={{ fontSize: 18 }}>정산</h2>{adminToken() && <button className="btn ghost small" onClick={download}>정산표 받기</button>}</div>
       <p className="small sub">
         방문 확인 1팀당 {won(s?.feePerTeam)}{s?.pilotFree ? '(시범 운영 기간은 청구하지 않아요)' : ''}. 분산 혜택은 1팀 평균 {won(s?.perkPerTeam)}을 자치구에 청구해요.
         {error ? ` ${error.message}` : ''}
@@ -134,20 +134,19 @@ export function SettlementCard({ id }) {
   )
 }
 
-/** 행사 전 미리 예약 PoC 지표: 예약하기·전화 누름, "예약했어요", 그중 행사 날 QR로 온 비율, 집 방향 분포 */
+/** 행사 전 미리 예약 PoC 지표: 앱 예약, 그중 행사 날 QR로 온 비율, 가게 취소, 집 방향 분포 */
 export function PreBookCard({ id }) {
   const [p, error] = usePoll(() => (id ? admin.get(`/events/${id}/prebook`) : Promise.resolve(null)), 15000, [id])
   const dest = Object.entries(p?.destinations ?? {}).sort((a, b) => b[1] - a[1])
   return (
     <section className="stack">
       <h2 style={{ fontSize: 18 }}>행사 전 미리 예약</h2>
-      <p className="small sub">가게 예약 페이지(네이버 예약·캐치테이블)나 전화로 연결한 횟수와, 손님이 "예약했어요"로 남긴 예약이에요.{error ? ` ${error.message}` : ''}</p>
+      <p className="small sub">손님이 행사 전날까지 앱에서 한 예약이에요.{error ? ` ${error.message}` : ''}</p>
       <div className="tablewrap"><table>
         <tbody>
-          <tr><td>예약하기 누름</td><td className="num">{p?.linkClicks ?? 0}번</td></tr>
-          <tr><td>전화 예약 누름</td><td className="num">{p?.phoneClicks ?? 0}번</td></tr>
-          <tr><td>예약했어요</td><td className="num">{p?.bookings ?? 0}건 ({p?.people ?? 0}명)</td></tr>
+          <tr><td>확정된 예약</td><td className="num">{p?.bookings ?? 0}건 ({p?.people ?? 0}명)</td></tr>
           <tr><td>그중 행사 날 QR로 방문 확인</td><td className="num">{p?.visited ?? 0}건 ({p?.visitRate ?? 0}%)</td></tr>
+          <tr><td>가게 사정으로 취소</td><td className="num">{p?.cancelledByStore ?? 0}건</td></tr>
         </tbody>
       </table></div>
       <p className="small sub">예약한 손님의 집 방향(역별 통계에 동의한 손님만): {dest.length ? dest.map(([k, v]) => `${k} ${v}명`).join(', ') : '아직 없어요'}</p>

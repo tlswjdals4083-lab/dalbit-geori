@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
-import { admin, usePoll } from '../api.js'
+import { admin, adminToken, usePoll } from '../api.js'
 import { useEvent } from '../event.jsx'
 import AdminLayout from './AdminLayout.jsx'
 import { clock } from '../citizen/parts.jsx'
@@ -13,11 +13,12 @@ const END_SOURCE = { manual: '직접 표시', schedule: '예정 시각', scenari
 // A1 행사 대시보드 (F-A01~F-A07, F-A13)
 export default function Dashboard() {
   const { ev, setJoined } = useEvent()
+  const full = Boolean(adminToken()) // 로그인 전에는 보기만(조작·내려받기 없음, 천천히 새로고침)
   const id = ev?.eventId
   // 등록 행사가 여럿이라 고른 행사에 시연 조작이 적용된다(손님 화면의 참가 행사와 같은 저장 공간)
   const [eventList] = usePoll(() => admin.get('/events'), 30000)
-  const [sum, error, setSum] = usePoll(() => (id ? admin.get(`/events/${id}/summary`) : Promise.resolve(null)), 3000, [id])
-  const [stores] = usePoll(() => (id ? admin.get(`/events/${id}/stores`) : Promise.resolve([])), 5000, [id])
+  const [sum, error, setSum] = usePoll(() => (id ? admin.get(`/events/${id}/summary`) : Promise.resolve(null)), full ? 3000 : 10000, [id])
+  const [stores] = usePoll(() => (id ? admin.get(`/events/${id}/stores`) : Promise.resolve([])), full ? 5000 : 15000, [id])
   const [origin, setOrigin] = useState('2026-09-05T21:00')
   const [msg, setMsg] = useState(null)
   const st = sum?.status ?? ev
@@ -65,12 +66,12 @@ export default function Dashboard() {
           <h1 style={{ fontSize: 28 }}>{st?.name}</h1>
           <p className="sub">{st?.venue}, {st?.mode === 'live' ? '실시간' : '시연'}, 종료 {st?.ended ? `${st.endedAt} (${END_SOURCE[st.endSource] ?? '자동'})` : `${st?.scheduledEnd} 예정`}</p>
         </div>
-        <button className="btn ghost small" onClick={report}>보고서 받기</button>
+        {full && <button className="btn ghost small" onClick={report}>보고서 받기</button>}
       </div>
 
-      {id && <SchedulePanel id={id} st={st} onSaved={(status) => setSum({ ...sum, status })} />}
+      {full && id && <SchedulePanel id={id} st={st} onSaved={(status) => setSum({ ...sum, status })} />}
 
-      {st?.mode === 'live' && (
+      {full && st?.mode === 'live' && (
         <section className="simpanel" aria-label="실시간 행사">
           <div className="lbl" style={{ minWidth: 150 }}>
             지금 시각
@@ -81,7 +82,7 @@ export default function Dashboard() {
         </section>
       )}
 
-      {st?.mode === 'simulation' && (
+      {full && st?.mode === 'simulation' && (
         <section className="simpanel" aria-label="시연 조작">
           <div className="lbl" style={{ minWidth: 150 }}>
             시연 중인 가상 시각
@@ -180,7 +181,7 @@ export default function Dashboard() {
         </div>
         <div style={{ flex: '1 1 420px', minWidth: 0 }} className="stack">
           <EndCheckCard id={id} />
-          <OpsCard />
+          {full && <OpsCard />}
         </div>
       </div>
     </AdminLayout>

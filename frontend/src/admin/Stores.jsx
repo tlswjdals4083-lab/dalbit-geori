@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { admin, usePoll } from '../api.js'
+import { admin, adminToken, usePoll } from '../api.js'
 import AdminLayout from './AdminLayout.jsx'
 
 const ACTION = {
@@ -27,10 +27,11 @@ function ago(iso) {
 
 // A3 참여 가게 관리 (F-A10~F-A12, F-A14)
 export default function Stores() {
+  const full = Boolean(adminToken()) // 로그인 전에는 보기만
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all')
   const [rows, error, setRows] = usePoll(() => admin.get(`/stores?q=${encodeURIComponent(q)}&filter=${filter}`), 15000, [q, filter])
-  const [logs, , setLogs] = usePoll(() => admin.get('/action-logs'), 15000)
+  const [logs, , setLogs] = usePoll(() => (full ? admin.get('/action-logs') : Promise.resolve(null)), 15000)
   const [cands] = usePoll(() => admin.get('/good-price-candidates?dong=' + encodeURIComponent('여의도동')), 60000)
   const [issued, setIssued] = useState(null)
   const [msg, setMsg] = useState(null)
@@ -83,7 +84,7 @@ export default function Stores() {
       <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div className="stack" style={{ '--gap': '6px' }}>
           <h1 style={{ fontSize: 28 }}>참여 가게 {rows?.length ?? ''}곳</h1>
-          <p className="sub">혜택 문구를 숨기거나, 사장님이 링크를 잃어버렸을 때 새 링크를 만들어요.</p>
+          <p className="sub">{full ? '혜택 문구를 숨기거나, 사장님이 링크를 잃어버렸을 때 새 링크를 만들어요.' : '가게마다 혜택 문구와 인증 상태를 볼 수 있어요.'}</p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <input className="field strong" type="search" placeholder="가게 이름으로 찾기" aria-label="가게 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 220, height: 44 }} />
@@ -113,6 +114,7 @@ export default function Stores() {
           {rows.filter((s) => s.verifyStatus === 'pending').map((s) => (
             <div key={s.storeId} className="pendrow">
               <b style={{ minWidth: 120 }}>{s.name}</b>
+              {full ? <>
               <span className="small">사업자 {s.bizRegNo?.replace(/(\d{3})(\d{2})(\d{5})/, '$1-$2-$3')}</span>
               <span className="small">대표 {s.ownerName}</span>
               <span className="small">개업 {s.openDate}</span>
@@ -120,6 +122,7 @@ export default function Stores() {
               <span style={{ flex: 1 }} />
               <button className="mini" onClick={() => verify(s, true)}>승인</button>
               <button className="mini soft" onClick={() => verify(s, false)}>반려</button>
+              </> : <span className="small sub">사업자 정보는 로그인한 담당자만 볼 수 있어요</span>}
             </div>
           ))}
           {rows.filter((s) => s.verifyStatus === 'pending').map((s) => s.licenseMessage && (
@@ -135,12 +138,12 @@ export default function Stores() {
         <section style={{ flex: '999 1 640px', minWidth: 0 }}>
           <div className="tablewrap">
             <table style={{ minWidth: 640 }}>
-              <thead><tr><th>가게</th><th>혜택 문구</th><th>상태</th><th>링크</th><th className="num">관리</th></tr></thead>
+              <thead><tr><th>가게</th><th>혜택 문구</th><th>상태</th>{full && <><th>링크</th><th className="num">관리</th></>}</tr></thead>
               <tbody>
                 {(rows ?? []).map((s) => (
                   <tr key={s.storeId} style={{ opacity: s.active ? 1 : 0.55 }}>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      <button className="linkbtn" style={{ fontWeight: 700, color: 'var(--ink)', textDecoration: 'none' }} onClick={() => toggleActive(s)} title={s.active ? '눌러서 비활성으로 바꾸기' : '눌러서 다시 참여시키기'}>{s.name}</button>
+                      {!full ? <b>{s.name}</b> : <button className="linkbtn" style={{ fontWeight: 700, color: 'var(--ink)', textDecoration: 'none' }} onClick={() => toggleActive(s)} title={s.active ? '눌러서 비활성으로 바꾸기' : '눌러서 다시 참여시키기'}>{s.name}</button>}
                       <br /><span className="small sub">{s.category}, 테이블 {s.tableCount}개{s.active ? '' : ', 비활성'}</span>
                     </td>
                     <td>
@@ -153,17 +156,17 @@ export default function Stores() {
                       <span className={s.verifyStatus === 'verified' ? '' : 'tarp'} style={{ fontWeight: 600 }}>{VERIFY[s.verifyStatus]}</span>
                       <br /><span className="sub">{s.consentVersion ? `약관 ${s.consentVersion}` : '동의 전'}</span>
                     </td>
-                    <td className="small">{ago(s.linkLastUsedAt)}</td>
+                    {full && <><td className="small">{ago(s.linkLastUsedAt)}</td>
                     <td className="num" style={{ whiteSpace: 'nowrap' }}>
                       <button className="mini" disabled={!s.benefitText} onClick={() => toggleBenefit(s)}>{s.benefitHidden ? '다시 보이기' : '문구 숨기기'}</button>{' '}
                       <button className="mini soft" onClick={() => reissue(s)}>새 링크</button>
-                    </td>
+                    </td></>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="small sub" style={{ marginTop: 10 }}>새 링크를 만들면 이전 링크는 바로 막히고, 새 주소는 한 번만 보여 줘요. 가게를 참여에서 빼려면 가게 이름을 눌러 비활성으로 바꿔요.</p>
+          {full && <p className="small sub" style={{ marginTop: 10 }}>새 링크를 만들면 이전 링크는 바로 막히고, 새 주소는 한 번만 보여 줘요. 가게를 참여에서 빼려면 가게 이름을 눌러 비활성으로 바꿔요.</p>}
         </section>
         <aside style={{ flex: '1 1 300px', minWidth: 0 }} className="stack">
           {cands && (
@@ -179,14 +182,14 @@ export default function Stores() {
               <p className="sub" style={{ fontSize: 12 }}>인허가 자료: {cands.licenseState === 'ready' ? `영업 중 ${cands.licenseCount.toLocaleString('ko-KR')}곳 불러옴` : cands.licenseState === 'loading' ? '불러오는 중' : '쓸 수 없음'}</p>
             </section>
           )}
-          <h2 style={{ fontSize: 18 }}>최근 작업 기록</h2>
+          {full && <h2 style={{ fontSize: 18 }}>최근 작업 기록</h2>}
           {(logs ?? []).slice(0, 12).map((l) => (
             <div key={l.logId} className="stack divider" style={{ '--gap': '2px', padding: '10px 0' }}>
               <span style={{ fontSize: 14 }}>{l.target !== '행사' ? `[${l.target}] ` : ''}{ACTION[l.action] ?? l.action}{l.reason ? ` (${l.reason})` : ''}</span>
               <span className="sub" style={{ fontSize: 12 }}>{l.adminName}, {new Date(l.createdAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
             </div>
           ))}
-          <p className="sub" style={{ fontSize: 12 }}>작업 기록은 고치거나 지울 수 없고 1년 동안 남아요.</p>
+          {full && <p className="sub" style={{ fontSize: 12 }}>작업 기록은 고치거나 지울 수 없고 1년 동안 남아요.</p>}
         </aside>
       </div>
     </AdminLayout>

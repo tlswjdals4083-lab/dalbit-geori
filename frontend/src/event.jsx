@@ -58,9 +58,9 @@ function OfflineBar() {
   return <div className="offlinebar" role="alert">{error.code === 'NETWORK' ? '서버에 연결하는 중이에요. 쉬던 서버가 깨어나는 데 1분쯤 걸릴 수 있어요' : error.message}</div>
 }
 
-export function Phone({ children, tabs = false, clock }) {
+export function Phone({ children, tabs = false, clock, className = '' }) {
   return (
-    <div className={'phone' + (tabs ? ' with-tabs' : '')}>
+    <div className={'phone' + (tabs ? ' with-tabs' : '') + (className && ' ' + className)}>
       <OfflineBar />
       <SimBar clock={clock} />
       {children}

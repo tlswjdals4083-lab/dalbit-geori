@@ -21,12 +21,14 @@ public class SettlementService {
 
   private final HoldRepo holds;
   private final StoreRepo stores;
+  private final BookingRepo bookings;
   /** 시범 운영 기간(12개월)은 수수료를 받지 않는다 */
   private final boolean pilotFree;
 
-  public SettlementService(HoldRepo holds, StoreRepo stores, @Value("${app.pilot-free:true}") boolean pilotFree) {
+  public SettlementService(HoldRepo holds, StoreRepo stores, BookingRepo bookings, @Value("${app.pilot-free:true}") boolean pilotFree) {
     this.holds = holds;
     this.stores = stores;
+    this.bookings = bookings;
     this.pilotFree = pilotFree;
   }
 
@@ -35,11 +37,16 @@ public class SettlementService {
   /** 가게 한 곳의 한 행사 정산 */
   public Line line(Event e, Store s) {
     List<Hold> visited = holds.findByEventIdAndStatus(e.id, "visited").stream().filter(h -> h.storeId.equals(s.id)).toList();
-    return line(s, visited);
+    return line(s, visited, bookedVisits(e, s.id));
   }
 
-  Line line(Store s, List<Hold> visited) {
-    long visits = visited.size();
+  /** 미리 예약하고 와서 QR로 확인된 팀도 방문 1팀으로 센다 */
+  long bookedVisits(Event e, Long storeId) {
+    return bookings.findByEventIdAndStoreIdAndCancelledAtIsNull(e.id, storeId).stream().filter(b -> b.visitedAt != null).count();
+  }
+
+  Line line(Store s, List<Hold> visited, long booked) {
+    long visits = visited.size() + booked;
     long perks = visited.stream().filter(h -> h.perk != null).count();
     int fee = (int) visits * FEE_PER_TEAM;
     return new Line(s.id, s.name, visits, fee, pilotFree ? 0 : fee, perks, (int) perks * PERK_PER_TEAM);
@@ -49,8 +56,9 @@ public class SettlementService {
   public List<Line> event(Event e) {
     Map<Long, List<Hold>> byStore = new LinkedHashMap<>();
     for (Hold h : holds.findByEventIdAndStatus(e.id, "visited")) byStore.computeIfAbsent(h.storeId, k -> new ArrayList<>()).add(h);
+    for (Booking b : bookings.findByEventId(e.id)) if (b.visitedAt != null) byStore.computeIfAbsent(b.storeId, k -> new ArrayList<>());
     List<Line> out = new ArrayList<>();
-    byStore.forEach((id, l) -> stores.findById(id).ifPresent(s -> out.add(line(s, l))));
+    byStore.forEach((id, l) -> stores.findById(id).ifPresent(s -> out.add(line(s, l, bookedVisits(e, id)))));
     out.sort(Comparator.comparingLong(Line::visits).reversed());
     return out;
   }

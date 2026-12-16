@@ -43,6 +43,17 @@ export default function Mine() {
     }
   }
 
+  async function cancel(b) {
+    if (!window.confirm(`${b.name} 예약을 취소할까요?`)) return
+    try {
+      await citizen.del(`/events/${ev.eventId}/prebook/${b.storeId}`)
+      setMsg(`${b.name} 예약을 취소했어요`)
+      load()
+    } catch (e) {
+      setMsg(e.message)
+    }
+  }
+
   return (
     <Phone tabs>
       <header className="topbar">
@@ -56,15 +67,17 @@ export default function Mine() {
             <b style={{ fontSize: 17 }}>미리 예약한 가게</b>
             {books.map((b) => (
               <div key={b.storeId} className="note row" style={{ gap: 8 }}>
-                <span><b>{b.name}</b> {clock(b.bookAt)}, {b.partySize}명</span>
-                {b.visited ? <span className="badge good">방문 확인</span>
-                  : ev?.phase !== 'upcoming' && <button className="mini soft" onClick={() => setScan(b)}>도착하면 QR 찍기</button>}
+                <span><b>{b.name}</b> {clock(b.bookAt)}, {b.partySize}명<br /><span className="small sub">예약 번호 {b.bookingId}</span></span>
+                {b.cancelled ? <span className="small sub">가게 사정으로 취소됐어요</span>
+                  : b.visited ? <span className="badge good">방문 확인</span>
+                  : ev?.phase === 'upcoming' ? <button className="mini soft" onClick={() => cancel(b)}>취소</button>
+                  : <button className="mini soft" onClick={() => setScan(b)}>도착하면 QR 찍기</button>}
               </div>
             ))}
-            {ev?.phase === 'upcoming' && <span className="small sub">행사 날 가게에 도착하면 여기서 계산대 QR을 찍어 주세요.</span>}
-            {msg && <span className="small" role="status">{msg}</span>}
+            {ev?.phase === 'upcoming' && books.some((b) => !b.cancelled) && <span className="small sub">행사 날 가게에 도착하면 여기서 계산대 QR을 찍어 주세요.</span>}
           </section>
         )}
+        {msg && <span className="small" role="status">{msg}</span>}
         {empty && books.length === 0 && (
           <>
             <span className="cat-icon" style={{ background: 'var(--wash)', color: 'var(--sub)' }}><IconSeat size={30} /></span>

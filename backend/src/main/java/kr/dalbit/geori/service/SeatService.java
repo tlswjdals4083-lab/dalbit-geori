@@ -42,9 +42,11 @@ public class SeatService {
   private final ActivityRepo acts;
   private final ConsentService consents;
   private final PushService push;
+  private final BookingRepo bookings;
 
   public SeatService(StoreDayRepo days, HoldRepo holds, QueueRepo queue, StoreRepo stores,
-      ActivityRepo acts, ConsentService consents, PushService push) {
+      ActivityRepo acts, ConsentService consents, PushService push, BookingRepo bookings) {
+    this.bookings = bookings;
     this.push = push;
     this.days = days;
     this.holds = holds;
@@ -58,10 +60,24 @@ public class SeatService {
     return holds.countByEventIdAndStoreIdAndStatusAndExpiresAtAfter(e.id, storeId, "held", now);
   }
 
+  /** 미리 예약한 시각이 지나고도 자리를 비워 두는 시간(분). 지나면 안 온 것으로 보고 자리를 푼다 */
+  static final int BOOKING_GRACE_MIN = 20;
+
+  /** 미리 예약이 아직 자리를 차지하는가: 취소·방문 전이고 예약 시각 + 20분이 안 지남 */
+  static boolean keepsTable(Booking b, int nowMin) {
+    return b.cancelledAt == null && b.visitedAt == null && nowMin < b.bookAtMin + BOOKING_GRACE_MIN;
+  }
+
+  /** 행사 날 미리 예약한 손님 몫으로 비워 둘 테이블 */
+  public long activeBookings(Event e, Long storeId, LocalDateTime now) {
+    int m = EventService.minutes(e, now);
+    return bookings.findByEventIdAndStoreIdAndCancelledAtIsNull(e.id, storeId).stream().filter(b -> keepsTable(b, m)).count();
+  }
+
   public int available(Event e, StoreDay d, LocalDateTime now) {
     if (paused(d, now)) return 0; // 꽉 참: 새 자리는 안 받지만 목록에는 남고 줄은 설 수 있다
     long offers = queue.countByEventIdAndStoreIdAndStatusAndOfferExpiresAtAfter(e.id, d.storeId, "offered", now);
-    return (int) Math.max(0, d.freeTables - activeHolds(e, d.storeId, now) - offers);
+    return (int) Math.max(0, d.freeTables - activeHolds(e, d.storeId, now) - activeBookings(e, d.storeId, now) - offers);
   }
 
   /**

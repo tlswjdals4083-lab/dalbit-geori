@@ -69,6 +69,9 @@ export function Thumb({ src, group = 'etc', size = 72, radius = 12, style }) {
 export const IconShop = (p) => (
   <Svg {...p}><path d="M4 9.5 5.5 4h13L20 9.5" /><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0" /><path d="M5.5 12v8h13v-8" /><path d="M10 20v-4.5h4V20" /></Svg>
 )
+export const IconChart = (p) => (
+  <Svg {...p}><path d="M4 20h16" /><path d="M7 16v-5M12 16V6M17 16v-8" /></Svg>
+)
 export const IconPerson = (p) => (
   <Svg {...p}><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-4 3.6-6 7-6s6.2 2 7 6" /></Svg>
 )

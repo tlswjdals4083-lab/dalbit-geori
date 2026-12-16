@@ -94,16 +94,9 @@ public class RouteStoreSeeder {
       Map.entry("세종로국밥", "조용한"), Map.entry("광화문노가리", "활기찬,7080 음악"), Map.entry("종각이자카야", "조용한,재즈"),
       Map.entry("시청포차", "활기찬,요즘 K-pop"), Map.entry("서촌막걸리", "조용한,7080 음악"));
 
-  /** 시연 가게 예약 방법(가상): https면 예약 페이지, 아니면 전화. 실제 가게 페이지가 아니라 각 서비스 첫 화면이다.
-   *  전화는 쓰지 않는 국번(0000)이다. 목록에 없는 가게는 "당일 자리 맡기만". 예약 방법이 비어 있는 가게에만 넣는다 */
-  static final Map<String, String> RESERVE = Map.ofEntries(
-      Map.entry("세종로국밥", "https://booking.naver.com/"), Map.entry("광화문노가리", "02-0000-1234"),
-      Map.entry("종각이자카야", "https://app.catchtable.co.kr/"), Map.entry("서촌막걸리", "https://booking.naver.com/"),
-      Map.entry("종로포차", "https://booking.naver.com/"), Map.entry("종로닭한마리", "02-0000-2345"),
-      Map.entry("합정이자카야", "https://app.catchtable.co.kr/"), Map.entry("왕십리곱창", "02-0000-3456"),
-      Map.entry("신도림닭갈비", "https://booking.naver.com/"), Map.entry("강남술집", "https://app.catchtable.co.kr/"),
-      Map.entry("홍대포차", "https://booking.naver.com/"), Map.entry("건대양꼬치", "02-0000-4567"),
-      Map.entry("동대문닭한마리", "https://booking.naver.com/"), Map.entry("청량리순댓국", "02-0000-5678"));
+  /** 미리 예약을 받는 시연 가게(행사마다 3팀). 아직 정하지 않은 가게에만 넣고, 목록에 없으면 당일 자리 맡기만 */
+  static final Set<String> PRE_BOOK = Set.of("세종로국밥", "광화문노가리", "종각이자카야", "서촌막걸리", "종로포차", "종로닭한마리",
+      "합정이자카야", "왕십리곱창", "신도림닭갈비", "강남술집", "홍대포차", "건대양꼬치", "동대문닭한마리", "청량리순댓국", "광희동양꼬치");
 
   /** 예정 행사(미리 예약 시연): 늘 며칠 뒤로 둔다. {이름, 장소, 위도, 경도, 출발역, 도시데이터 장소, 시작 시, 끝 시} */
   static final Object[] UPCOMING = {"서울윈터페스타 광화문 (시연)", "광화문광장", 37.5725, 126.9769, "광화문", "광화문·덕수궁", 17, 21};
@@ -303,10 +296,7 @@ public class RouteStoreSeeder {
     }
     for (Store s : stores.findAll()) {
       if (s.keywords == null && KEYWORDS.containsKey(s.name)) s.keywords = KEYWORDS.get(s.name);
-      if (s.reserveUrl == null && s.contactPhone == null && RESERVE.containsKey(s.name)) {
-        String r = RESERVE.get(s.name);
-        if (r.startsWith("https://")) s.reserveUrl = r; else s.contactPhone = r;
-      }
+      if (s.preBookTeams == null && PRE_BOOK.contains(s.name)) s.preBookTeams = 3;
       if (SHOWCASE.equals(s.name) && SHOWCASE_SEED_INTRO.equals(s.intro) && "verified".equals(s.verifyStatus)) showcase(s);
     }
     // 메뉴·리뷰가 하나도 없는 시연 가게에 업종별 메뉴와 예시 리뷰를 넣는다(사장님 시험가게는 빈 채로 둔다)

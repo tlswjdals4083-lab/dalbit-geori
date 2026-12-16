@@ -100,6 +100,60 @@ if (process.env.ADMIN_ID && process.env.ADMIN_PW) {
   st = await ad('PUT', `/admin/events/${eid}/schedule`, { mode: 'simulation', startAt: '2026-09-05T19:00', endAt: '2026-09-05T21:30' })
   assert.equal(st.mode, 'simulation')
   step('실시간 행사 시간 설정·종료, 효과 비교·정산·운영 상태·종료 감지 API')
+
+  // 5. 행사 전 미리 예약: 앱에서 바로 확정, 한 행사에 한 곳, 팀 수 한도, 사장님 취소
+  // 예정 행사는 서버가 켜진 뒤 역 정보를 읽고 나서 만들어진다
+  let up = null
+  for (let i = 0; i < 60 && !up; i++) {
+    up = (await g1('GET', '/events')).registered.find((e) => e.phase === 'upcoming')
+    if (!up) await sleep(1000)
+  }
+  assert.ok(up, '예정 행사 필요')
+  const pre = (await g1('GET', `/events/${up.eventId}/stores`)).filter((c) => c.preBook && c.bookSlots.length)
+  assert.ok(pre.length >= 2, '미리 예약 받는 가게가 2곳 이상 필요')
+  const [P, Q] = pre
+  const owner = async (id) => {
+    const c = client({ 'X-Merchant-Token': (await ad('POST', `/admin/stores/${id}/merchant-link`, { reason: '자동 검사' })).token })
+    await c('POST', '/merchant/consents', { items: ['merchant_terms', 'merchant_info'].map((docType) => ({ docType, agreed: true })) })
+    return c
+  }
+  const pm = await owner(P.storeId), qm = await owner(Q.storeId)
+  await pm('PUT', '/merchant/store', { preBookTeams: 1 })
+  const url = `/events/${up.eventId}/prebook/`
+  const hm = (t) => { const [h, mm] = t.split(':'); return `${String(h % 24).padStart(2, '0')}:${mm}` }
+  const want = { bookAt: hm(P.bookAt), partySize: 2 }
+  assert.equal((await fails(() => g1('PUT', url + P.storeId, { bookAt: '18:00', partySize: 2 })))?.body?.code, 'BAD_BOOK_TIME')
+  // 마지막 한 자리를 동시에 예약해도 한 팀만
+  const race = await Promise.all([g1, g2].map((g) => fails(() => g('PUT', url + P.storeId, want))))
+  assert.equal(race.filter((e) => e === null).length, 1)
+  assert.equal(race.find((e) => e)?.body?.code, 'PREBOOK_FULL')
+  const [won, lost] = race[0] === null ? [g1, g2] : [g2, g1]
+  assert.equal((await fails(() => won('PUT', url + Q.storeId, { bookAt: hm(Q.bookAt), partySize: 2 })))?.body?.code, 'BOOKING_ELSEWHERE')
+  await won('PUT', url + P.storeId, { ...want, partySize: 4 })
+  await won('DELETE', url + P.storeId)
+  await lost('PUT', url + P.storeId, want)
+  const booked = await pm('GET', '/merchant/prebook')
+  assert.equal(booked.length, 1)
+  assert.equal((await fails(() => qm('DELETE', `/merchant/prebook/${booked[0].bookingId}`)))?.status, 404)
+  await pm('DELETE', `/merchant/prebook/${booked[0].bookingId}`)
+  assert.equal((await lost('GET', url + 'me'))[0].cancelled, true)
+  await pm('PUT', '/merchant/store', { preBookTeams: 3 })
+  step('행사 전 미리 예약: 바로 확정, 한도·동시 예약, 바꾸기·취소, 사장님 취소')
+
+  // 6. 로그인 없이 둘러보기: 집계는 보이고, 사업자 정보·바꾸는 일·내려받기는 막힌다
+  const look = client({})
+  assert.ok((await look('GET', `/admin/events/${eid}/summary`)).kpis.length > 0)
+  await look('GET', `/admin/events/${up.eventId}/prebook`)
+  const shops = await look('GET', '/admin/stores')
+  assert.ok(shops.length > 0)
+  for (const s of shops) for (const k of ['bizRegNo', 'ownerName', 'openDate', 'address', 'licenseMessage', 'linkLastUsedAt']) assert.ok(!(k in s), `둘러보기에 ${k}가 나가면 안 됨`)
+  assert.ok('bizRegNo' in (await ad('GET', '/admin/stores'))[0])
+  for (const [m2, p2, b2] of [['POST', `/admin/events/${eid}/end`, {}], ['POST', `/admin/stores/${P.storeId}/merchant-link`, { reason: 'x' }],
+    ['PATCH', `/admin/stores/${P.storeId}`, { benefitHidden: true, reason: 'x' }], ['PUT', `/admin/events/${eid}/perk-test`, { on: true }],
+    ['POST', `/admin/events/${eid}/simulation`, { action: 'reset' }], ['GET', '/admin/action-logs'], ['GET', '/admin/ops'], ['GET', `/admin/events/${eid}/settlement.csv`], ['GET', `/admin/events/${eid}/report.csv`]])
+    assert.equal((await fails(() => look(m2, p2, b2)))?.status, 401, `${m2} ${p2}는 로그인이 필요`)
+  assert.equal((await fails(() => client({ Authorization: 'Bearer x' })('GET', '/admin/stores')))?.status, 401)
+  step('로그인 없이 둘러보기: 집계만 보이고 사업자 정보와 변경은 막힘')
 } else {
   console.log('- 행정 확인은 ADMIN_ID, ADMIN_PW가 없어 건너뜀')
 }

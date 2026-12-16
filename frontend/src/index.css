@@ -115,6 +115,7 @@ h1, h2, p { margin: 0; }
 .phone.with-tabs { padding-bottom: 64px; }
 .tabbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: 64px; background: #fff; border-top: 1px solid var(--line); display: flex; z-index: 1000; }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--sub); text-decoration: none; }
+button.tab { border: 0; background: none; font: inherit; font-size: 12px; cursor: pointer; }
 .tab.on { color: var(--ink); font-weight: 700; }
 .homebar { gap: 6px; }
 .homebar, .topbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
@@ -193,7 +194,7 @@ details[open] summary::after { content: ' 접기'; }
 .rolecard { display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; cursor: pointer; width: 100%; }
 .rolecard:hover { border-color: var(--ink); }
 .rolecard-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; flex: none; }
-.homefoot { display: flex; justify-content: space-between; padding: 20px; font-size: 13px; }
+.homefoot { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; padding: 20px; font-size: 13px; }
 .homefoot a, .homefoot .linkbtn { color: var(--sub); font-size: 13px; }
 .benefitline { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--tarp-dark); min-width: 0; }
 .benefitline b { flex: none; }
@@ -235,8 +236,10 @@ details[open] summary::after { content: ' 접기'; }
 .mini.ticket:hover { color: #fff; background: var(--tarp-dark); }
 /* 행사 전 미리 예약 칸 */
 .reservebox { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 8px; background: var(--wash); }
+.reservebox .mini, .reservebox .badge { white-space: nowrap; }
+.reservebox .chiptab:not(.on) { background: #fff; }
 a.mini { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
-.mini.reserve { display: inline-flex; align-items: center; background: #03C75A; color: #fff; border-color: #03C75A; font-weight: 700; text-decoration: none; }
+.mini.reserve { display: inline-flex; align-items: center; background: var(--tarp); color: #fff; border-color: var(--tarp); font-weight: 700; text-decoration: none; }
 .mini.reserve:hover { color: #fff; filter: brightness(0.95); }
 a.mini { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
 

@@ -94,6 +94,17 @@ public class AdminApi {
     return a.name;
   }
 
+  /** 시연용 링크를 연 동안(app.demo-links)에는 로그인 없이 집계를 볼 수 있다. 바꾸는 일과 사업자 정보는 늘 로그인이 필요하다 */
+  @org.springframework.beans.factory.annotation.Value("${app.demo-links:true}")
+  boolean demoLinks;
+
+  /** 조회용 확인: 로그인했으면 true, 로그인 없이 둘러보는 중이면 false. 잘못된 토큰은 막는다 */
+  public boolean view(String header) {
+    if (demoLinks && (header == null || header.isBlank())) return false;
+    auth(header);
+    return true;
+  }
+
   static String sign(AdminUser a, String body) {
     try {
       javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
@@ -138,14 +149,14 @@ public class AdminApi {
 
   @GetMapping("/events")
   public List<Map<String, Object>> events(@RequestHeader(value = "Authorization", required = false) String auth) {
-    auth(auth);
+    view(auth);
     return eventRepo.findAll().stream().map(CitizenApi::status).toList();
   }
 
   /** A3 요약 지표 (F-A01). */
   @GetMapping("/events/{eventId}/summary")
   public Map<String, Object> summary(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
-    auth(auth);
+    view(auth);
     Event e = events.get(eventId);
     long subscribers = trips.countByEventId(e.id);
     long visits = acts.countByEventIdAndType(e.id, "visit");
@@ -154,7 +165,7 @@ public class AdminApi {
     String top = st.isEmpty() ? "집계 중" : st.get(0).line + " " + st.get(0).station + " " + st.get(0).ratio + "배";
     List<Map<String, Object>> kpis = List.of(
         kpi("알림 받은 사람", subscribers + "명", "내릴 역을 고른 사람"),
-        kpi("골목까지 간 비율", subscribers == 0 ? "집계 중" : Math.round(visits * 100.0 / subscribers) + "%", "방문 확인 " + visits + "팀"),
+        kpi("골목까지 간 비율", subscribers == 0 ? "집계 중" : Math.round(acts.visitorsWithTrip(e.id) * 100.0 / subscribers) + "%", "방문 확인 " + visits + "팀"),
         kpi("자리 없어 돌려보낸 요청", rejected + "건", "좌석보다 많이 내준 적은 0건"),
         crowdKpi(e),
         kpi("가장 붐빈 역", top, "직전 같은 요일 평균 대비"),
@@ -185,7 +196,7 @@ public class AdminApi {
   @GetMapping("/good-price-candidates")
   public Map<String, Object> goodPriceCandidates(@RequestHeader(value = "Authorization", required = false) String auth,
       @RequestParam(defaultValue = "여의도동") String dong) {
-    auth(auth);
+    view(auth);
     Set<String> joined = new HashSet<>();
     stores.findAll().forEach(s -> joined.add(s.name.replace(" ", "")));
     List<Map<String, Object>> list = seoul.goodPricesIn(dong).stream()
@@ -203,7 +214,7 @@ public class AdminApi {
   /** A4 행사의 참여 가게 (F-A05). */
   @GetMapping("/events/{eventId}/stores")
   public List<Map<String, Object>> eventStores(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
-    auth(auth);
+    view(auth);
     Event e = events.get(eventId);
     LocalDateTime now = EventService.now(e);
     List<Map<String, Object>> out = new ArrayList<>();
@@ -228,6 +239,7 @@ public class AdminApi {
 
   @GetMapping("/events/{eventId}/report.csv")
   public ResponseEntity<String> report(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
+    auth(auth);
     Map<String, Object> sum = summary(auth, eventId);
     StringBuilder sb = new StringBuilder("﻿항목,값,설명\n");
     for (Object o : (List<?>) sum.get("kpis")) {
@@ -296,7 +308,7 @@ public class AdminApi {
    */
   @GetMapping("/events/{eventId}/experiment")
   public Map<String, Object> experiment(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
-    auth(auth);
+    view(auth);
     Event e = events.get(eventId);
     Map<Long, String> names = new HashMap<>();
     stationRepo.findAll().forEach(st -> names.put(st.id, st.name));
@@ -339,7 +351,7 @@ public class AdminApi {
   /** 정산: 가게별 방문 확인 팀, 수수료(1팀 1,000원, 시범 운영 무료), 자치구에 청구할 분산 혜택 보전액. */
   @GetMapping("/events/{eventId}/settlement")
   public Map<String, Object> settlement(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
-    auth(auth);
+    view(auth);
     Event e = events.get(eventId);
     List<SettlementService.Line> lines = settlement.event(e);
     Map<String, Object> total = Map.of("visits", lines.stream().mapToLong(SettlementService.Line::visits).sum(),
@@ -375,7 +387,7 @@ public class AdminApi {
   /** 종료 감지 검증: 예정 종료, 실제 종료, 도시데이터로 감지한 시각과 모은 값 */
   @GetMapping("/events/{eventId}/end-check")
   public Map<String, Object> endCheck(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
-    auth(auth);
+    view(auth);
     Event e = events.get(eventId);
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("mode", e.mode);
@@ -392,7 +404,7 @@ public class AdminApi {
   /** A10 달빛야장 후보 (F-A08). */
   @GetMapping("/sites")
   public List<Map<String, Object>> sites(@RequestHeader(value = "Authorization", required = false) String auth, @RequestParam(defaultValue = "20253") String quarter) {
-    auth(auth);
+    view(auth);
     List<Map<String, Object>> out = new ArrayList<>();
     int rank = 1;
     for (Site s : sites.findByQuarterOrderByNightShareAsc(quarter)) {
@@ -426,7 +438,7 @@ public class AdminApi {
   @GetMapping("/stores")
   public List<Map<String, Object>> stores(@RequestHeader(value = "Authorization", required = false) String auth,
       @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "all") String filter) {
-    auth(auth);
+    boolean full = view(auth);
     List<Map<String, Object>> out = new ArrayList<>();
     for (Store s : stores.findAllByOrderByNameAsc()) {
       if (!q.isBlank() && !s.name.contains(q.strip())) continue;
@@ -447,16 +459,17 @@ public class AdminApi {
       m.put("benefitHidden", s.benefitHidden);
       m.put("benefitHiddenReason", s.benefitHiddenReason);
       m.put("consentVersion", consent ? s.consentVersion : null);
-      m.put("linkLastUsedAt", used == null ? null : used.toString());
       m.put("verifyStatus", s.verifyStatus);
+      m.put("goodPrice", s.goodPrice);
+      out.add(m);
+      if (!full) continue; // 둘러보기에는 사업자 정보(번호·대표자·주소)와 링크 사용 기록을 보내지 않는다
+      m.put("linkLastUsedAt", used == null ? null : used.toString());
       m.put("bizRegNo", s.bizRegNo);
       m.put("ownerName", s.ownerName);
       m.put("openDate", s.openDate);
       m.put("address", s.address);
       m.put("licenseStatus", s.licenseStatus);
       m.put("licenseMessage", s.licenseMessage);
-      m.put("goodPrice", s.goodPrice);
-      out.add(m);
     }
     return out;
   }

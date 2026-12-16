@@ -48,6 +48,6 @@ public class Store {
   public String photoUrls;
   /** 손님 취향 키워드(쉼표로 구분, MerchantApi.KEYWORDS 중에서). null이면 아직 안 고름, 빈 문자열이면 고르지 않기로 함 */
   public String keywords;
-  /** 예약 페이지(네이버 예약·캐치테이블) 주소. 없으면 전화(contactPhone)나 당일 자리 맡기만 */
-  public String reserveUrl;
+  /** 행사마다 앱에서 미리 예약 받을 팀 수. null이나 0이면 미리 예약은 안 받고 당일 자리 맡기만 */
+  public Integer preBookTeams;
 }

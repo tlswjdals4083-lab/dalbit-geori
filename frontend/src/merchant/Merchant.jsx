@@ -4,7 +4,8 @@ import { merchant, role, usePoll } from '../api.js'
 import OwnerPush from './OwnerPush.jsx'
 import QRCode from 'qrcode'
 import { Phone } from '../event.jsx'
-import { IconBack } from '../icons.jsx'
+import { IconBack, IconSeat, IconShop } from '../icons.jsx'
+import Bookings from './Bookings.jsx'
 import AddressSearch from './AddressSearch.jsx'
 import StoreInfo, { infoFrom, saveInfo } from './StoreInfo.jsx'
 
@@ -16,6 +17,7 @@ export default function Merchant() {
   const [error, setError] = useState(null)
   const [view, setView] = useState(null)
   const [version, setVersion] = useState(0)
+  const [tab, setTab] = useState('today') // 영업 화면 아래 탭: today(오늘 손님) | bookings(예약 관리)
 
   const nav = useNavigate()
   const load = useCallback(() => api.get('/me').then((m) => {
@@ -54,9 +56,22 @@ export default function Merchant() {
     <>
       {view === 'setup' && <Setup api={api} me={me} onCancel={() => setView(null)} onDone={() => { load(); setVersion((v) => v + 1); setView(null) }} />}
       <div style={{ display: view === 'setup' ? 'none' : 'contents' }}>
-        <Today api={api} version={version} onSetup={() => setView('setup')} />
+        {tab === 'bookings' ? <Bookings api={api} /> : <Today api={api} version={version} onSetup={() => setView('setup')} onBookings={() => setTab('bookings')} />}
+        <OwnerTabs tab={tab} onTab={(t) => { setTab(t); window.scrollTo(0, 0) }} />
       </div>
     </>
+  )
+}
+
+function OwnerTabs({ tab, onTab }) {
+  const item = (id, icon, label) => (
+    <button className={'tab' + (tab === id ? ' on' : '')} aria-current={tab === id ? 'page' : undefined} onClick={() => onTab(id)}>{icon}<span>{label}</span></button>
+  )
+  return (
+    <nav className="tabbar" aria-label="사장님 메뉴">
+      {item('today', <IconShop />, '오늘 손님')}
+      {item('bookings', <IconSeat />, '예약 관리')}
+    </nav>
   )
 }
 
@@ -243,7 +258,7 @@ function BenefitPicker({ value, onChange, title = '행사 날 손님께 드릴 �
 }
 
 /** 숫자 올리고 내리기. 끝에 닿으면 버튼이 꺼진다. */
-function Stepper({ value, min, max, onChange, label }) {
+export function Stepper({ value, min, max, onChange, label }) {
   return (
     <div className="stepper">
       <button aria-label={`${label} 하나 빼기`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
@@ -300,7 +315,7 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
 }
 
 // M2 행사 당일 1탭 + M3 영업 중
-function Today({ api, onSetup, version = 0 }) {
+function Today({ api, onSetup, onBookings, version = 0 }) {
   const exit = useExit()
   const [today, , setToday] = usePoll(() => api.get('/today'), 30000, [api, version])
   const [free, setFree] = useState(null)
@@ -310,7 +325,7 @@ function Today({ api, onSetup, version = 0 }) {
   const [editing, setEditing] = useState(false)
 
   if (!today) return <Phone clock={false}><main className="pad sub">불러오는 중이에요</main></Phone>
-  if (today.reply === 'accept' && !editing) return <Live api={api} onChangeReply={() => setEditing(true)} onSetup={onSetup} />
+  if (today.reply === 'accept' && !editing) return <Live api={api} onChangeReply={() => setEditing(true)} onSetup={onSetup} onBookings={onBookings} />
 
   const total = Math.max(1, today.tableCount)
   const tables = Math.min(total, Math.max(1, free ?? (today.freeTables || Math.ceil(total / 2))))
@@ -330,7 +345,7 @@ function Today({ api, onSetup, version = 0 }) {
   }
 
   return (
-    <Phone clock={today.sim}>
+    <Phone clock={today.sim} className="with-tabs">
       <header className="pad stack divider" style={{ '--gap': '8px' }}>
         <Brand onBack={editing ? () => setEditing(false) : exit} backLabel={editing ? '영업 화면으로' : '뒤로'} />
         <p className="small sub">{today.eventName}, {today.ended ? '행사 끝남' : `${today.scheduledEnd} 종료 예정`}</p>
@@ -365,14 +380,14 @@ function Today({ api, onSetup, version = 0 }) {
   )
 }
 
-function Live({ api, onChangeReply, onSetup }) {
+function Live({ api, onChangeReply, onSetup, onBookings }) {
   const exit = useExit()
   const [live, , setLive] = usePoll(() => api.get('/live'), 5000, [api])
   const update = async (body) => setLive(await api.post('/live', body))
   if (!live) return <Phone clock={false}><main className="pad sub">불러오는 중이에요</main></Phone>
 
   return (
-    <Phone clock={live.sim}>
+    <Phone clock={live.sim} className="with-tabs">
       <header className="pad stack divider" style={{ '--gap': '8px', paddingTop: 16 }}>
         <div className="row" style={{ justifyContent: 'flex-start', gap: 0 }}>
           <button className="iconbtn barback" aria-label="뒤로" onClick={exit}><IconBack /></button>
@@ -424,6 +439,7 @@ function Live({ api, onChangeReply, onSetup }) {
           </div>
         ))}
         {live.queue.length > 0 && <p className="small sub" style={{ marginTop: 10 }}>테이블이 비면 1번 손님을 앱이 불러요.</p>}
+        {live.bookedTeams > 0 && <p className="note" style={{ marginTop: 12 }}>빈 테이블 중 {live.bookedTeams}개는 미리 예약한 손님 몫이에요. 예약 시각에서 20분이 지나면 자동으로 풀려요. <button className="linkbtn" onClick={onBookings}>예약 보기</button></p>}
         <StoreQr code={live.qrCode} name={live.storeName} />
         <OwnerPush api={api} count={live.pushCount} />
         {live.settlement && (

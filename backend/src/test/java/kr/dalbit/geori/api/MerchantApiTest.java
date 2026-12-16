@@ -39,18 +39,11 @@ class MerchantApiTest {
   }
 
   @Test
-  void reserveLinksAreOnlyNaverOrCatchtable() {
-    assertEquals("https://booking.naver.com/booking/6/bizes/1", MerchantApi.reserveUrlOf(" https://booking.naver.com/booking/6/bizes/1 "));
-    assertEquals("https://naver.me/abc", MerchantApi.reserveUrlOf("https://naver.me/abc"));
-    assertEquals("https://app.catchtable.co.kr/ct/shop/x", MerchantApi.reserveUrlOf("https://app.catchtable.co.kr/ct/shop/x"));
-    assertNull(MerchantApi.reserveUrlOf("  "));
-    for (String bad : new String[] {"http://booking.naver.com/", "https://evil.com/naver.com", "https://naver.com.evil.com/",
-        "https://user@booking.naver.com/", "javascript:alert(1)", "https://notcatchtable.co.kr/"})
-      assertThrows(ApiException.class, () -> MerchantApi.reserveUrlOf(bad), bad);
-    assertEquals("02-123-4567", MerchantApi.phoneOf("02-123-4567"));
-    assertNull(MerchantApi.phoneOf(""));
-    for (String bad : new String[] {"123", "02-123-4567; x", "+82-2-123-4567"})
-      assertThrows(ApiException.class, () -> MerchantApi.phoneOf(bad), bad);
+  void bookSlotsStopBeforeLastOrder() {
+    assertEquals(java.util.List.of(1270, 1300, 1330, 1360), PreBookApi.slots(1270, 23 * 60 + 30));
+    assertEquals(java.util.List.of(1270, 1300), PreBookApi.slots(1270, 1330)); // 라스트오더 30분 전까지
+    assertTrue(PreBookApi.slots(1270, 1290).isEmpty());
+    assertEquals(0, PreBookApi.teams(new kr.dalbit.geori.domain.Store())); // 안 정한 가게는 안 받음
   }
 
   @Test

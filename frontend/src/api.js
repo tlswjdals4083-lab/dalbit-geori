@@ -71,6 +71,7 @@ export const merchant = (token) => {
     get: (p) => request('GET', '/merchant' + p, undefined, h),
     post: (p, b = {}) => request('POST', '/merchant' + p, b, h),
     put: (p, b = {}) => request('PUT', '/merchant' + p, b, h),
+    del: (p) => request('DELETE', '/merchant' + p, undefined, h),
   }
 }
 
@@ -78,7 +79,8 @@ export function adminToken() {
   try { return sessionStorage.getItem('adminToken') } catch { return null }
 }
 
-const adminHeaders = () => ({ Authorization: 'Bearer ' + adminToken() })
+// 로그인 전이면 헤더를 안 보낸다: 서버가 보기 전용(둘러보기)으로 답한다
+const adminHeaders = () => (adminToken() ? { Authorization: 'Bearer ' + adminToken() } : {})
 
 export const admin = {
   login: async (loginId, password) => {

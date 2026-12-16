@@ -44,8 +44,6 @@ export function infoFrom(me) {
     exitName: me.exitName ?? '',
     photoUrls: me.photoUrls ?? [],
     keywords: me.keywords ?? [],
-    reserveUrl: me.reserveUrl ?? '',
-    contactPhone: me.contactPhone ?? '',
     menus: (me.menus ?? []).map((m) => ({ ...m, description: m.description ?? '' })),
     lat: me.lat || null,
     lng: me.lng || null,
@@ -63,8 +61,6 @@ export async function saveInfo(api, info) {
     exitName: info.exitName,
     photoUrls: info.photoUrls,
     keywords: info.keywords,
-    reserveUrl: info.reserveUrl,
-    contactPhone: info.contactPhone,
     ...(info.moved && info.lat ? { lat: info.lat, lng: info.lng } : {}),
     ...(info.address ? { address: info.address } : {}),
   })
@@ -134,17 +130,6 @@ export default function StoreInfo({ api, me, info, onChange }) {
             </div>
           </div>
         ))}
-      </section>
-
-      <section className="stack" style={{ '--gap': '10px' }}>
-        <b style={{ fontSize: 17 }}>미리 예약 받는 방법 <span className="sub small">(행사 전에 손님이 미리 예약할 때 써요)</span></b>
-        <label className="stack small" style={{ '--gap': '6px' }}>예약 링크 (네이버 예약·캐치테이블)
-          <input className="field" type="url" inputMode="url" maxLength={300} placeholder="https://booking.naver.com/..." value={info.reserveUrl} onChange={(e) => set({ reserveUrl: e.target.value })} />
-        </label>
-        <label className="stack small" style={{ '--gap': '6px' }}>예약 전화
-          <input className="field" type="tel" inputMode="tel" maxLength={13} placeholder="02-123-4567" value={info.contactPhone} onChange={(e) => set({ contactPhone: e.target.value })} />
-        </label>
-        <span className="small sub">둘 다 비워 두면 손님 화면에 "미리 예약은 안 받아요, 행사 날 자리를 맡을 수 있어요"로 보여요.</span>
       </section>
 
       <section className="stack" style={{ '--gap': '10px' }}>
