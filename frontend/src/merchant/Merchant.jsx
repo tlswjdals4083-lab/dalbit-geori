@@ -18,6 +18,7 @@ export default function Merchant() {
   const [view, setView] = useState(null)
   const [version, setVersion] = useState(0)
   const [tab, setTab] = useState('today') // 영업 화면 아래 탭: today(오늘 손님) | bookings(예약 관리)
+  const goTab = (t) => { setTab(t); window.scrollTo(0, 0) }
 
   const nav = useNavigate()
   const load = useCallback(() => api.get('/me').then((m) => {
@@ -56,8 +57,8 @@ export default function Merchant() {
     <>
       {view === 'setup' && <Setup api={api} me={me} onCancel={() => setView(null)} onDone={() => { load(); setVersion((v) => v + 1); setView(null) }} />}
       <div style={{ display: view === 'setup' ? 'none' : 'contents' }}>
-        {tab === 'bookings' ? <Bookings api={api} /> : <Today api={api} version={version} onSetup={() => setView('setup')} onBookings={() => setTab('bookings')} />}
-        <OwnerTabs tab={tab} onTab={(t) => { setTab(t); window.scrollTo(0, 0) }} />
+        {tab === 'bookings' ? <Bookings api={api} onBack={() => goTab('today')} /> : <Today api={api} version={version} onSetup={() => setView('setup')} onBookings={() => setTab('bookings')} />}
+        <OwnerTabs tab={tab} onTab={goTab} />
       </div>
     </>
   )

@@ -3,12 +3,13 @@ import { ask } from '../ask.js'
 import { usePoll } from '../api.js'
 import { clock } from '../citizen/parts.jsx'
 import { Phone } from '../event.jsx'
+import { IconBack } from '../icons.jsx'
 import { Stepper } from './Merchant.jsx'
 
 const day = (d) => new Date(d + 'T00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
 
 // 사장님 예약 관리: 행사마다 미리 예약 받을 팀 수를 정하고, 앱으로 들어온 예약을 행사별로 본다.
-export default function Bookings({ api }) {
+export default function Bookings({ api, onBack }) {
   const [tick, setTick] = useState(0)
   const [me, meError, setMe] = usePoll(() => api.get('/me'), 60000, [api])
   const [list, listError] = usePoll(() => api.get('/prebook'), 5000, [api, tick])
@@ -42,7 +43,10 @@ export default function Bookings({ api }) {
   return (
     <Phone clock={false} className="with-tabs">
       <header className="pad stack divider" style={{ '--gap': '14px' }}>
-        <h1 style={{ fontSize: 24 }}>예약 관리</h1>
+        <div className="row" style={{ justifyContent: 'flex-start', gap: 0 }}>
+          <button className="iconbtn barback" aria-label="뒤로" onClick={onBack}><IconBack /></button>
+          <h1 style={{ fontSize: 24 }}>예약 관리</h1>
+        </div>
         {me && (
           <div className="row">
             <span className="stack" style={{ '--gap': '4px' }}>

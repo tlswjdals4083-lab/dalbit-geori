@@ -19,7 +19,15 @@ function client(headers) {
 const fails = async (fn) => { try { await fn(); return null } catch (e) { return e } }
 const step = (name) => console.log('✓', name)
 
-for (let i = 0; ; i++) { try { await fetch(API + '/events/current'); break } catch { if (i > 120) throw new Error('server not up'); await sleep(2000) } }
+// 서버가 켜진 뒤에도 시연 행사·가게는 조금 늦게 만들어진다. 예정 행사와 종로포차까지 생기면 시작한다
+async function ready() {
+  const boot = client({ 'X-Device-Id': randomUUID() })
+  try {
+    return (await boot('GET', '/events')).registered.some((e) => e.phase === 'upcoming')
+      && (await boot('GET', '/merchant/demo-stores')).some((s) => s.name === '종로포차')
+  } catch { return false }
+}
+for (let i = 0; !(await ready()); i++) { if (i > 120) throw new Error('server not ready'); await sleep(2000) }
 
 async function guest() {
   const c = client({ 'X-Device-Id': randomUUID() })
