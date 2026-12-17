@@ -45,7 +45,7 @@ export default function Consent() {
             <span><span className="tarp">[필수]</span> 서비스에 필요한 정보 수집·이용</span>
           </label>
           <details className="small sub" style={{ marginLeft: 32 }}>
-            <summary style={{ cursor: 'pointer' }}>무작위 기기 번호, 자리 맡기 기록. 90일 뒤 삭제</summary>
+            <summary style={{ cursor: 'pointer' }}>무작위 기기 번호, 자리 맡기 기록. 언제든 직접 삭제</summary>
             <p style={{ marginTop: 6 }}>자리를 잡아 두고 행사가 끝나면 알려 드리는 데만 써요. 이름, 전화번호, 현재 위치는 받지 않아요.</p>
           </details>
         </section>

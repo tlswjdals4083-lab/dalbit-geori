@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Circle, CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import { CONGEST } from './Congestion.jsx'
-import { distM } from './geo.js'
+import { FAR_M, distM } from './geo.js'
 
 // 행사장 주변(0~2정거장) 역마다 인파 원, 그리고 "지금 나가면" 카드.
 // 목적: "행사장 바로 앞은 붐비니 두 정거장 더 가서 놀자"를 고를 수 있게 한다.
@@ -94,8 +94,8 @@ export function calmest(spots) {
 
 export function AreaMap({ center, venueName, area, me, loc, height = 210 }) {
   const mapRef = useRef(null)
-  // 지도 기준점은 내 위치. 행사장에서 너무 멀면(8km 넘게) 행사장 주변을 먼저 보여 준다
-  const meNear = me && distM(me, { lat: center[0], lng: center[1] }) < 8000
+  // 지도 기준점은 내 위치. 행사장에서 멀면(3km 넘게) 행사장 주변을 먼저 보여 준다
+  const meNear = me && distM(me, { lat: center[0], lng: center[1] }) < FAR_M
   const spots = mapSpots(area?.spots)
   const venue = area?.spots?.find((s) => s.hop === 0)
   const calm = calmest(area?.spots)

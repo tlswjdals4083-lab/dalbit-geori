@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FAR_M, distM } from './geo.js'
 
 /**
  * 현위치 훅. 위치는 기기 안에서만 쓰고 서버로 보내지 않는다.
@@ -76,7 +77,9 @@ export function useMyLocation(fallback = null) {
   return { pos, status: state.status, accuracy: state.pos?.accuracy ?? null, retry }
 }
 
-/** 기존 호출처 호환용: 좌표 객체(또는 fallback/null)만 돌려준다 */
-export function useMyPosition(fallback) {
-  return useMyLocation(fallback).pos
+/** 걷는 길의 출발점. 행사장에서도 가게에서도 멀면 행사장 기준으로 보여 준다(집에서 미리 볼 때 "걸어서 75분"이 나오지 않게) */
+export function useMyPosition(venue, store) {
+  const { pos } = useMyLocation(venue)
+  const far = pos?.live && venue && distM(pos, venue) > FAR_M && !(store && distM(pos, store) <= FAR_M)
+  return far ? { ...venue, label: '행사장', live: false, locStatus: 'far' } : pos
 }

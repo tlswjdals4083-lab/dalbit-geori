@@ -97,7 +97,7 @@ h1, h2, p { margin: 0; }
 .simpanel { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; padding: 16px 20px; border-radius: 12px; background: var(--navy); color: #fff; }
 .simpanel label, .simpanel .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--navy-sub); }
 .seg { display: flex; border-radius: 6px; overflow: hidden; border: 1px solid #6B7299; }
-.seg button { height: 38px; width: 52px; border: 0; background: transparent; color: #fff; cursor: pointer; }
+.seg button { height: 38px; min-width: 52px; padding: 0 10px; white-space: nowrap; border: 0; background: transparent; color: #fff; cursor: pointer; }
 .seg button[aria-pressed='true'] { background: var(--apricot); color: var(--ink); font-weight: 700; }
 .btn-line { height: 40px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--navy-sub); background: transparent; color: #fff; cursor: pointer; }
 .btn-line.warn { border-color: var(--apricot); color: var(--apricot); font-weight: 700; }

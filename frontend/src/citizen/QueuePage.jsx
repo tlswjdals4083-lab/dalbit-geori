@@ -27,7 +27,7 @@ export default function QueuePage() {
   const [q, loadError] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/queue/me`) : Promise.resolve(null)), 2000, [ev?.eventId])
   const trip = useTrip(ev)
   const geo = useStoreGeo(ev, q?.storeId)
-  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null)
+  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null, geo)
   const route = useRoute({ start, store: geo, ev, trip })
   const waitLeft = useCountdown(q?.waitSec, q?.simSpeed)
   const offerLeft = useCountdown(q?.offerRemainingSec, q?.simSpeed)

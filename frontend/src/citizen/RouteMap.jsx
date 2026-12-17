@@ -212,7 +212,9 @@ export function RouteSummary({ route, start }) {
       {kind && !route.nearHome && !route.midway && <span>나올 때 {kind}, 역까지 걸어서 {route.legs[1].min}분</span>}
       {start && !start.live && (
         <span className="sub">
-          {start.locStatus === 'insecure'
+          {start.locStatus === 'far'
+            ? '지금 행사장에서 멀리 있어 행사장 기준이에요'
+            : start.locStatus === 'insecure'
             ? 'https 주소가 아니라 행사장 기준이에요'
             : start.locStatus === 'timeout' || start.locStatus === 'unavailable'
               ? '현재 위치를 찾지 못해 행사장 기준이에요'

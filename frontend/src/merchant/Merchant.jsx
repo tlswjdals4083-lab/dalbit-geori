@@ -150,7 +150,7 @@ function Agree({ api, me, onDone }) {
           </div>
           {showTerms && (
             <ol className="small sub terms">
-              <li>달빛거리은 행사가 끝난 뒤 빈자리가 있는 가게를 손님께 알려 주는 무료 서비스예요. 수수료는 없어요.</li>
+              <li>달빛거리는 행사가 끝난 뒤 빈자리가 있는 가게를 손님께 알려 주는 서비스예요. 수수료는 손님이 처음 다녀간 행사는 무료, 그다음 행사부터 QR로 방문이 확인된 손님 1팀당 1,000원이에요. 손님이 안 오면 0원이에요.</li>
               <li>사장님이 정한 빈 테이블 수와 미리 맡기 수까지만 손님을 보내요. 꽉 차면 "지금 꽉 찼어요"로 언제든 멈출 수 있어요.</li>
               <li>혜택은 사장님이 직접 정하고, 손님이 앱 화면을 보여 주면 제공해 주세요. 술을 무제한·무료로 주는 혜택은 올릴 수 없어요.</li>
               <li>사실과 다른 혜택이나 가게 정보는 구청이 숨기거나 참여를 멈출 수 있어요.</li>
@@ -446,7 +446,7 @@ function Live({ api, onChangeReply, onSetup, onBookings }) {
         {live.settlement && (
           <p className="small sub" style={{ marginTop: 12 }}>
             이번 행사 방문 확인 {live.settlement.visits}팀, 수수료 {live.settlement.charged.toLocaleString('ko-KR')}원
-            {live.settlement.pilotFree ? `(시범 운영 기간이라 무료, 정상 요금 ${live.settlement.fee.toLocaleString('ko-KR')}원)` : ''}
+            {live.settlement.charged < live.settlement.fee ? `(첫 행사라 무료, 정상 요금 ${live.settlement.fee.toLocaleString('ko-KR')}원)` : ''}
             {live.settlement.perkTeams > 0 ? `. 분산 혜택 ${live.settlement.perkTeams}팀은 자치구가 보전해요` : ''}
           </p>
         )}

@@ -18,8 +18,8 @@ export default function StoreDetail() {
   const [party, setParty] = useState(2)
   const [error, setError] = useState(null)
   const trip = useTrip(ev)
-  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null)
   const [s] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/stores/${storeId}`) : Promise.resolve(null)), 5000, [ev?.eventId, storeId])
+  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null, s)
 
   async function act(kind, replace = false) {
     setError(null)
@@ -67,6 +67,7 @@ export default function StoreDetail() {
           <ul className="facts">
             <li><IconPin size={18} />{s.where}</li>
             <li><IconWon size={18} />1인 평균 {won(s.avgPrice)}</li>
+            {s.keywords?.includes('서울사랑상품권') && <li><IconGift size={18} />서울사랑상품권으로 계산할 수 있어요(가게에서 결제)</li>}
             <li><IconClock size={18} />{s.stayNote?.startsWith('집 근처') ? `집 근처라 막차 걱정 없음, 라스트오더 ${clock(s.lastOrder)}` : s.stayUntil ? `${clock(s.stayUntil)}까지 있어도 막차 탑승` : `라스트오더 ${clock(s.lastOrder)}`}</li>
           </ul>
           <WaitTipLine t={s.waitTip} big />

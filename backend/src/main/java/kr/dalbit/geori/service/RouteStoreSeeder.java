@@ -94,6 +94,10 @@ public class RouteStoreSeeder {
       Map.entry("세종로국밥", "조용한"), Map.entry("광화문노가리", "활기찬,7080 음악"), Map.entry("종각이자카야", "조용한,재즈"),
       Map.entry("시청포차", "활기찬,요즘 K-pop"), Map.entry("서촌막걸리", "조용한,7080 음악"));
 
+  /** 서울사랑상품권을 받는다고 표시할 시연 가게(시연값). 키워드가 시연값 그대로인 가게에만 덧붙인다 */
+  static final Set<String> GIFT_CARD = Set.of("골목순댓국", "여의포차", "국회단골고깃집", "나루포차", "당산닭갈비", "청량리순댓국", "왕십리호프",
+      "건대호프", "종로포차", "수유호프", "광희동양꼬치", "신당떡볶이", "종합운동장국밥", "새내포차", "세종로국밥", "서촌막걸리");
+
   /** 미리 예약을 받는 시연 가게(행사마다 3팀). 아직 정하지 않은 가게에만 넣고, 목록에 없으면 당일 자리 맡기만 */
   static final Set<String> PRE_BOOK = Set.of("세종로국밥", "광화문노가리", "종각이자카야", "서촌막걸리", "종로포차", "종로닭한마리",
       "합정이자카야", "왕십리곱창", "신도림닭갈비", "강남술집", "홍대포차", "건대양꼬치", "동대문닭한마리", "청량리순댓국", "광희동양꼬치");
@@ -337,6 +341,7 @@ public class RouteStoreSeeder {
       if (s.keywords == null && KEYWORDS.containsKey(s.name)) s.keywords = KEYWORDS.get(s.name);
       if (s.preBookTeams == null && PRE_BOOK.contains(s.name)) s.preBookTeams = 3;
       if (SHOWCASE.equals(s.name) && SHOWCASE_SEED_INTRO.equals(s.intro) && "verified".equals(s.verifyStatus)) showcase(s);
+      if (GIFT_CARD.contains(s.name) && KEYWORDS.get(s.name).equals(s.keywords)) s.keywords += ",서울사랑상품권";
     }
     ownerLinks();
     // 메뉴·리뷰가 하나도 없는 시연 가게에 업종별 메뉴와 예시 리뷰를 넣는다(사장님 시험가게는 빈 채로 둔다)

@@ -53,7 +53,7 @@ export default function HoldPage() {
   const [h, loadError, setH] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/holds/me`) : Promise.resolve(null)), 1000, [ev?.eventId])
   const trip = useTrip(ev)
   const geo = useStoreGeo(ev, h?.storeId)
-  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null)
+  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null, geo)
   const route = useRoute({ start, store: geo, ev, trip })
   // 다 먹고 나서: 가게에서 타는 역, 집까지
   const homeRoute = useRoute({ start: geo ? { lat: geo.lat, lng: geo.lng, label: '가게' } : null, store: geo, ev, trip })

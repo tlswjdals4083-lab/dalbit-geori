@@ -348,7 +348,7 @@ public class AdminApi {
     return b == 0 ? null : (int) Math.round(a * 100.0 / b);
   }
 
-  /** 정산: 가게별 방문 확인 팀, 수수료(1팀 1,000원, 시범 운영 무료), 자치구에 청구할 분산 혜택 보전액. */
+  /** 정산: 가게별 방문 확인 팀, 수수료(1팀 1,000원, 가게마다 첫 행사 무료), 자치구에 청구할 분산 혜택 보전액. */
   @GetMapping("/events/{eventId}/settlement")
   public Map<String, Object> settlement(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
     view(auth);
@@ -358,7 +358,7 @@ public class AdminApi {
         "fee", lines.stream().mapToInt(SettlementService.Line::fee).sum(),
         "charged", lines.stream().mapToInt(SettlementService.Line::charged).sum(),
         "perkRefund", lines.stream().mapToInt(SettlementService.Line::perkRefund).sum());
-    return Map.of("pilotFree", settlement.pilotFree(), "feePerTeam", SettlementService.FEE_PER_TEAM, "perkPerTeam", SettlementService.PERK_PER_TEAM,
+    return Map.of("feePerTeam", SettlementService.FEE_PER_TEAM, "perkPerTeam", SettlementService.PERK_PER_TEAM,
         "lines", lines, "total", total, "howToPay", SettlementService.HOW_TO_PAY);
   }
 
@@ -370,7 +370,7 @@ public class AdminApi {
     for (SettlementService.Line l : settlement.event(e))
       sb.append(l.store()).append(',').append(l.visits()).append(',').append(l.fee()).append(',').append(l.charged()).append(',')
           .append(l.perkTeams()).append(',').append(l.perkRefund()).append('\n');
-    if (settlement.pilotFree()) sb.append("\n시범 운영 기간이라 수수료는 청구하지 않아요\n");
+    sb.append("\n가게마다 손님이 처음 다녀간 행사는 수수료가 무료예요\n");
     return ResponseEntity.ok()
         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"dalbit-settlement-" + eventId + ".csv\"")
         .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))

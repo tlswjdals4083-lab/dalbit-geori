@@ -113,7 +113,7 @@ export function SettlementCard({ id }) {
     <section className="stack">
       <div className="row"><h2 style={{ fontSize: 18 }}>정산</h2>{adminToken() && <button className="btn ghost small" onClick={download}>정산표 받기</button>}</div>
       <p className="small sub">
-        방문 확인 1팀당 {won(s?.feePerTeam)}{s?.pilotFree ? '(시범 운영 기간은 청구하지 않아요)' : ''}. 분산 혜택은 1팀 평균 {won(s?.perkPerTeam)}을 자치구에 청구해요.
+        방문 확인 1팀당 {won(s?.feePerTeam)}, 가게마다 손님이 처음 다녀간 행사는 무료예요. 분산 혜택은 1팀 평균 {won(s?.perkPerTeam)}을 자치구에 청구해요.
         {error ? ` ${error.message}` : ''}
       </p>
       <div className="tablewrap"><table>
@@ -195,7 +195,7 @@ export function EndCheckCard({ id }) {
         예정 종료 {c.scheduledEnd ?? '-'}, 실제 종료 {c.endedAt ?? '아직'}, 도시데이터 감지 {c.detectedAt ?? '아직'}
         {c.diffMin != null ? ` (예정보다 ${c.diffMin >= 0 ? `${c.diffMin}분 늦게` : `${-c.diffMin}분 일찍`})` : ''}
       </p>
-      <p className="small sub">예정 종료 1시간 전부터 5분마다 행사장 인구와 주변 역 10분 승차를 모아요. 승차가 앞선 30분 평균의 2배를 넘고 인구가 최고치의 90% 아래로 내려온 첫 시각을 감지 시각으로 남겨요. 감지만 하고 종료는 하지 않아요.</p>
+      <p className="small sub">예정 종료 1시간 전부터 5분마다 행사장 인구와 주변 역 10분 승차를 모아요. 승차가 앞선 30분 평균의 2배를 넘고, 인구가 최고치의 90% 아래이면서 그동안 잰 값 중 가장 적어진 첫 시각을 감지 시각으로 남겨요. 감지만 하고 종료는 하지 않아요.</p>
       {last.length > 0 && (
         <div className="tablewrap"><table>
           <thead><tr><th>시각</th><th className="num">행사장 인구</th><th className="num">10분 승차</th></tr></thead>

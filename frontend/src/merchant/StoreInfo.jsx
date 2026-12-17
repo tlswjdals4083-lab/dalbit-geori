@@ -9,6 +9,7 @@ export const CATEGORIES = ['한식', '고깃집', '닭갈비', '술집', '호프
 export const KEYWORD_GROUPS = [
   { title: '분위기', one: true, items: ['조용한', '활기찬'] },
   { title: '음악', items: ['7080 음악', '재즈', '요즘 K-pop'] },
+  { title: '받는 지역화폐', items: ['서울사랑상품권'] },
 ]
 export const KEYWORDS = KEYWORD_GROUPS.flatMap((g) => g.items)
 
@@ -114,7 +115,7 @@ export default function StoreInfo({ api, me, info, onChange }) {
       </section>
 
       <section className="stack" style={{ '--gap': '10px' }}>
-        <b style={{ fontSize: 17 }}>가게 분위기 <span className="sub small">(손님이 취향대로 고를 때 써요, 없으면 비워 두세요)</span></b>
+        <b style={{ fontSize: 17 }}>가게 특징 <span className="sub small">(손님이 가게를 고를 때 써요, 없으면 비워 두세요)</span></b>
         {KEYWORD_GROUPS.map((g) => (
           <div key={g.title} className="stack small" style={{ '--gap': '6px' }}>
             <span>{g.title}{g.one ? ' (하나만)' : ''}</span>
