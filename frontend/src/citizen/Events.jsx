@@ -23,7 +23,7 @@ function RegCard({ e, joined, onJoin, me }) {
     <article className="eventrow" style={{ alignItems: 'center' }}>
       <span className="stack" style={{ '--gap': '4px', flex: 1, minWidth: 0 }}>
         <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>
-          {e.phase === 'ongoing' && <span className="badge open">진행 중</span>}
+          {e.phase === 'ongoing' && (e.started ? <span className="badge open">진행 중</span> : <span className="badge queue">오늘 시작 전</span>)}
           {e.phase === 'ended' && <span className="badge closed">끝남</span>}
           {e.phase === 'upcoming' && <span className="badge queue">행사 전</span>}
           <span className="small sub">{e.phase === 'upcoming' ? '식당 미리 예약 되는 행사' : '자리 맡기 되는 행사'}</span>
@@ -36,7 +36,7 @@ function RegCard({ e, joined, onJoin, me }) {
       {joined
         ? e.phase === 'upcoming'
           ? <button className="btn small ghost" onClick={() => onJoin({ type: 'registered', eventId: e.eventId, name: e.name })}>예약 이어서 하기</button>
-          : <span className="badge good">참가 중</span>
+          : <span className="badge good">{e.started ? '참가 중' : '고른 행사'}</span>
         : <button className="btn small" onClick={() => onJoin({ type: 'registered', eventId: e.eventId, name: e.name })}>{e.phase === 'upcoming' ? '미리 예약하기' : '이 행사에 왔어요'}</button>}
     </article>
   )
@@ -79,6 +79,11 @@ export default function Events() {
   const isJoined = (e) => joined?.type === 'registered' && joined.eventId === e.eventId
   const isJoinedSeoul = (e) => joined?.type === 'seoul' && joined.title === e.title
 
+  // "참가 중"은 시작한 게 확인된 행사에만 쓴다. 불러오는 중이거나 시작 전이면 "고른 행사"
+  const joinedLabel = joined?.type === 'registered'
+    ? ev?.phase === 'upcoming' ? '미리 예약하는 행사' : ev?.eventId === joined.eventId && ev.started ? '지금 참가 중' : '고른 행사'
+    : data?.seoul?.some((e) => isJoinedSeoul(e) && e.ongoing) ? '지금 참가 중' : '고른 행사'
+
   return (
     <Phone tabs>
       <header className="homebar" style={{ paddingBottom: 6 }}>
@@ -92,7 +97,7 @@ export default function Events() {
       <div style={{ padding: '4px 20px 8px' }}>
         {joined && (
           <div className="note" style={{ marginBottom: 10 }}>
-            {joined.type === 'registered' && ev?.phase === 'upcoming' ? '미리 예약하는 행사' : '지금 참가 중'}: <b>{joined.type === 'registered' ? joined.name : joined.title}</b>
+            {joinedLabel}: <b>{joined.type === 'registered' ? joined.name : joined.title}</b>
           </div>
         )}
         <div style={{ height: 200, borderRadius: 12, overflow: 'hidden', marginBottom: 6, position: 'relative' }}>
@@ -163,8 +168,8 @@ export default function Events() {
               <span className="small">{dateLabel(e)}{e.free ? ', 무료' : ''}</span>
               <span className="row" style={{ justifyContent: 'flex-start', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
                 {isJoinedSeoul(e)
-                  ? <span className="badge good">참가 중</span>
-                  : <button className="mini soft" onClick={() => join({ type: 'seoul', title: e.title, place: e.place, lat: e.lat, lng: e.lng })}>이 행사에 왔어요</button>}
+                  ? <span className="badge good">{e.ongoing ? '참가 중' : '고른 행사'}</span>
+                  : <button className="mini soft" onClick={() => join({ type: 'seoul', title: e.title, place: e.place, lat: e.lat, lng: e.lng })}>{e.ongoing ? '이 행사에 왔어요' : '주변 미리 보기'}</button>}
                 {e.ticketUrl && (
                   <a className="mini ticket" href={e.ticketUrl} target="_blank" rel="noopener noreferrer"><IconTicket size={15} />{e.free ? '신청·안내' : '예매하기'}</a>
                 )}

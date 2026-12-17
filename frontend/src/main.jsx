@@ -40,6 +40,14 @@ class Crash extends Component {
   }
 }
 
+// 새 버전이 깔리면 바로 새 화면으로 바꾼다(안 하면 휴대폰에 저장된 옛 화면이 다음에 열 때까지 남는다)
+const sw = navigator.serviceWorker
+if (sw?.controller) sw.addEventListener('controllerchange', () => window.location.reload(), { once: true })
+// 앱을 켜 둔 채 다시 돌아왔을 때도 새 버전이 있는지 본다
+document.addEventListener('visibilitychange', () => {
+  if (sw && !document.hidden) sw.getRegistration().then((r) => r?.update()).catch(() => {})
+})
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Crash>
