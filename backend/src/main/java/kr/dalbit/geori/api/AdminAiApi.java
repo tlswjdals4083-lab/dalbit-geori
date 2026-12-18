@@ -62,7 +62,10 @@ public class AdminAiApi {
         .map(m -> Map.of("가게", m.get("name"), "응답", m.get("reply"), "남은 자리", m.get("available"), "방문", m.get("visits"),
             "받기 멈춤 횟수", m.get("pauseCount")))
         .toList());
-    data.put("분산 혜택 효과", admin.experiment(auth, eventId));
+    // true/false를 그대로 넘기면 AI가 'false임'처럼 옮겨 써서, 사람이 읽는 말로 바꿔 넘긴다
+    Map<String, Object> ex = new LinkedHashMap<>(admin.experiment(auth, eventId));
+    ex.put("효과 비교 실험", Boolean.TRUE.equals(ex.remove("on")) ? "켜짐(손님 절반에게만 혜택을 보여 비교 중)" : "꺼짐(모든 손님이 혜택을 봄, 비교 자료 없음)");
+    data.put("분산 혜택 효과", ex);
     data.put("정산", admin.settlement(auth, eventId));
     String prompt = "집계(JSON):\n" + json.writeValueAsString(data) + "\n\n요청: 이 행사의 결과 보고서 초안을 써 주세요.";
     Map<String, Object> m = new LinkedHashMap<>();

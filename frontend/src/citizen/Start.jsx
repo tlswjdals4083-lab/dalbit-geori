@@ -61,6 +61,14 @@ export default function Start() {
             </span>
           </button>
         </div>
+        {/* 심사·시연용 안내: 처음 여는 사람이 3분 안에 세 화면을 써 보게 */}
+        <details open className="note" style={{ marginTop: 24, fontSize: 14, lineHeight: 1.55 }}>
+          <summary><b>처음이세요? 3분 체험 순서</b></summary>
+          <p style={{ margin: '8px 0 0' }}><b>손님</b>　손님으로 시작 → 모두 동의 → '(시연)' 행사의 '이 행사에 왔어요' → 아래 '집 방향'에서 내릴 역 고르기 → 가게를 눌러 자리 맡기</p>
+          <p style={{ margin: '8px 0 0' }}><b>사장님</b>　가게 코드 <b>test-03</b>(또는 test-04·05) → 사업자번호 예시 123-45-67891, 주소 '세종대로 175'. 바로 써 보려면 '시연용 가게로 들어가기'</p>
+          <p style={{ margin: '8px 0 0' }}><b>구청</b>　행정 화면 둘러보기 → 참여 가게에서 '승인' → 행사 결과에서 방문 집계·정산·AI 보고서</p>
+          <p className="small sub" style={{ margin: '8px 0 0' }}>가게·방문·정산 숫자는 시연 데이터예요. AI는 Google Gemini이고, 추후 '모두의 AI'로 바꿀 수 있어요.</p>
+        </details>
         {canInstall && (
           <button className="btn ghost" style={{ marginTop: 28 }} onClick={install}>휴대폰에 앱으로 설치</button>
         )}
