@@ -68,6 +68,7 @@ export default function Start() {
           <p style={{ margin: '8px 0 0' }}><b>사장님</b>{" "}가게 코드 <b>test-03</b>(또는 test-04·05) → 사업자번호 예시 123-45-67891, 주소 '세종대로 175'. 바로 써 보려면 '시연용 가게로 들어가기'</p>
           <p style={{ margin: '8px 0 0' }}><b>구청</b>{" "}행정 화면 둘러보기 → 참여 가게에서 '승인' → 행사 결과에서 방문 집계·정산·AI 보고서</p>
           <p className="small sub" style={{ margin: '8px 0 0' }}>가게·방문·정산 숫자는 시연 데이터예요. AI는 Google Gemini이고, 추후 '모두의 AI'로 바꿀 수 있어요.</p>
+          <p className="small sub" style={{ margin: '8px 0 0' }}>다시 쓰기 편하도록 고른 역할·행사·동의를 이 기기에 저장해 둬요. 처음부터 다시 보려면 <b>시크릿 탭</b>으로 접속해 주세요.</p>
         </details>
         {canInstall && (
           <button className="btn ghost" style={{ marginTop: 28 }} onClick={install}>휴대폰에 앱으로 설치</button>
