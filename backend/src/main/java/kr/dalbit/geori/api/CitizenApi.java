@@ -415,6 +415,13 @@ public class CitizenApi {
     RouteStops route = dest.map(d -> routeStops(myTrip.map(t -> t.boardName).orElse(origin.name), board, d, origin))
         .orElse(new RouteStops(List.of(), Set.of()));
     List<String> stops = route.names();
+    // 행사장 → 집 노선 순서: 행사장 역, (추천 동선이면) 걸어가서 타는 역, 그다음 지나는 역들, 내리는 역
+    List<String> seq = new ArrayList<>();
+    if (dest.isPresent()) {
+      seq.add(area.venueStation(e));
+      myTrip.map(t -> t.boardName).filter(b -> !seq.contains(b)).ifPresent(seq::add);
+      stops.stream().filter(n -> !seq.contains(n)).forEach(seq::add);
+    }
     List<Station> stopStations = allStations.stream().filter(st -> stops.contains(st.name)).toList(); // 역이 많아져도 거리 계산은 이 역들만
     boolean pre = "upcoming".equals(EventsApi.phase(e)); // 행사 전: 자리 대신 미리 예약
     Map<Long, String> signature = new HashMap<>(); // 가게별 대표 메뉴(안주 취향으로 고르는 손님용)
@@ -453,7 +460,10 @@ public class CitizenApi {
       m.put("signatureMenu", signature.get(s.id));
       m.put("nearHome", atHome);
       // along: venue(행사장 주변) / pass(지나는 역) / transfer(갈아타는 역) / home(내리는 역), stop: 그 역 이름, stopIndex: 가는 순서
-      m.put("along", !atHome ? "venue" : stop == stops.size() - 1 ? "home" : route.transfers().contains(stopName) ? "transfer" : "pass");
+      m.put("along", !atHome ? (hop == 0 ? "venue" : "walk") : stop == stops.size() - 1 ? "home" : route.transfers().contains(stopName) ? "transfer" : "pass");
+      // routeOrder: 노선 위 몇 번째 역 근처인지(-1: 노선에서 벗어남·집 방향 전). getOff: 지하철을 타고 가서 내릴 역(걸어가면 null)
+      m.put("routeOrder", seq.indexOf(stopName));
+      m.put("getOff", atHome ? stopName : null);
       m.put("stop", stopName);
       m.put("stopIndex", atHome ? stop : hop - 10); // 행사장 주변(정거장 순) → 집 가는 길(가는 순)
       m.put("hop", hop);
@@ -582,6 +592,12 @@ public class CitizenApi {
       if (hop == 0) m.put("waitTip", AreaService.waitTip(e, now, s.walkMin, limit));
       m.put("perk", AreaService.spreadPerk(e, now, hop, dev));
     }
+    // 목록과 같은 기준으로: 노선 위 어느 역 근처인지, 지하철로 가면 어느 역에서 내리는지
+    storeCards(e, dev, "all", false).stream().filter(c -> s.id.equals(c.get("storeId")) && (int) c.get("routeOrder") >= 0).findFirst().ifPresent(c -> {
+      m.put("stop", c.get("stop"));
+      m.put("along", c.get("along"));
+      m.put("getOff", c.get("getOff"));
+    });
     m.put("holdMinutes", SeatService.holdMinutes(e, s));
     m.put("walkFromVenue", SeatService.walkFromVenue(e, s));
     m.put("group", groupOf(s.category));

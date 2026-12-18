@@ -42,6 +42,21 @@ function NearList({ list, area, pre }) {
   ))
 }
 
+const ALONG = { venue: '행사장 앞', walk: '걸어서 가는 역', pass: '지나는 역', transfer: '갈아타는 역', home: '내리는 역' }
+
+/** 노선 위 역 하나: 역 이름, 노선에서의 자리, 행사장 근처 역이면 지금 인파 */
+function RouteStop({ g, area, children }) {
+  const spot = g.hop >= 0 ? area?.spots?.find((s) => s.name === g.stop) : null
+  return (
+    <div>
+      <p className="listsub">
+        {g.stop}역 근처, {ALONG[g.along] ?? '지나는 역'}{spot?.level ? <span>, 지금 <b>{spot.level}</b></span> : null}
+      </p>
+      {children}
+    </div>
+  )
+}
+
 function EventHome() {
   const { ev, joined } = useEvent()
   const [trip, setTrip] = useState(undefined)
@@ -63,17 +78,18 @@ function EventHome() {
     if (ev) citizen.get(`/events/${ev.eventId}/trips/me`).then(setTrip, () => setTrip(null))
   }, [ev?.eventId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const all = list?.filter((s) => s.status !== 'closed') ?? []
+  // 집 방향을 정하면 행사장 → 집 노선 위 역 근처 가게만, 노선 순서대로
+  const onRoute = trip ? list?.filter((s) => s.routeOrder >= 0) : list
+  const all = onRoute?.filter((s) => s.status !== 'closed') ?? []
   const dealCount = all.filter((s) => s.benefit).length
   // 취향 칩: 지금 손님 받는 가게에 있는 키워드만, 가게 수와 함께
   const tastes = KEYWORDS.map((k) => [k, all.filter((s) => s.keywords?.includes(k)).length]).filter(([, n]) => n > 0)
   const open = pick === 'deal' ? all.filter((s) => s.benefit) : pick ? all.filter((s) => s.keywords?.includes(pick)) : all
-  const closed = list?.filter((s) => s.status === 'closed') ?? []
+  const closed = onRoute?.filter((s) => s.status === 'closed') ?? []
   const near = open.filter((s) => !s.nearHome)
-  // 집 가는 길 가게를 역별로(가는 순서: 지나는 역·갈아타는 역 → 내리는 역)
-  const stops = groupByStop(open.filter((s) => s.nearHome).sort((a, b) => a.stopIndex - b.stopIndex))
-  const homeCount = stops.reduce((n, g) => n + g.items.length, 0)
-  const midway = stops.some((g) => g.along !== 'home')
+  // 노선 순서(행사장 앞 → 타는 역 → 지나는 역·갈아타는 역 → 내리는 역). 같은 역 안에서는 목록 순서(바로 입장 먼저) 유지
+  const stops = groupByStop([...open].sort((a, b) => a.routeOrder - b.routeOrder))
+  const midway = stops.some((g) => g.along === 'pass' || g.along === 'transfer')
 
   return (
     <Phone tabs>
@@ -137,7 +153,8 @@ function EventHome() {
       </div>
 
       <main>
-        <h2 className="listhead">행사장 주변 식당 {list && <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{near.length}</span>}</h2>
+        <h2 className="listhead">{trip ? '집 가는 길 맛집' : '행사장 주변 식당'} {list && <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{trip ? open.length : near.length}</span>}</h2>
+        {trip && list && <p className="note" style={{ margin: '0 20px 8px' }}>행사장에서 {trip.destination.name}역까지 가는 길 순서예요. 가게를 누르면 어느 역에서 내리는지 보여요.</p>}
         {!list && <p className="pad sub">식당을 불러오는 중이에요</p>}
         {(dealCount > 0 || tastes.length > 0) && (
           <div className="chips" style={{ borderBottom: 0, paddingTop: 4 }} aria-label="취향으로 고르기">
@@ -146,18 +163,16 @@ function EventHome() {
             {tastes.map(([k, n]) => <button key={k} className={'chiptab' + (pick === k ? ' on' : '')} aria-pressed={pick === k} onClick={() => setPick(pick === k ? null : k)}>{k} {n}</button>)}
           </div>
         )}
-        {list && near.length === 0 && <p className="pad sub">행사장 주변에는 지금 손님을 받는 식당이 없어요.</p>}
-        <NearList list={near} area={area} pre={pre} />
+        {!trip && list && near.length === 0 && <p className="pad sub">행사장 주변에는 지금 손님을 받는 식당이 없어요.</p>}
+        {!trip && <NearList list={near} area={area} pre={pre} />}
         {trip && list && (
           <>
-            <h2 className="listhead" style={{ marginTop: 16 }}>집 가는 길 식당 <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{homeCount}</span></h2>
-            {homeCount === 0 && <p className="pad sub">{trip.destination.name}역 가는 길에는 아직 참여 가게가 없어요.</p>}
+            {open.length === 0 && <p className="pad sub">{trip.destination.name}역 가는 길에는 지금 손님을 받는 식당이 없어요.</p>}
             {midway && <p className="note" style={{ margin: '4px 20px 8px' }}>내리는 역이 아닌 곳에서 나갔다가 다시 타면 지하철 기본요금이 한 번 더 들어요.</p>}
             {stops.map((g) => (
-              <div key={g.stop}>
-                <p className="listsub">{g.stop}역 근처{g.along === 'home' ? ', 내리는 역' : g.along === 'transfer' ? ', 갈아타는 역' : ', 지나는 역'}</p>
+              <RouteStop key={g.stop} g={g} area={area}>
                 {g.items.map((s) => <StoreRow key={s.storeId} s={s} pre={pre} />)}
-              </div>
+              </RouteStop>
             ))}
           </>
         )}

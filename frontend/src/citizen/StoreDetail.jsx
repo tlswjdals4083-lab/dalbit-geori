@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ask } from '../ask.js'
 import { citizen, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
-import { IconBack, IconClock, IconGift, IconPeople, IconPin, IconWon, Thumb } from '../icons.jsx'
+import { IconBack, IconClock, IconGift, IconPeople, IconPin, IconTrain, IconWon, Thumb } from '../icons.jsx'
 import { Keywords, PerkLine, Stars, WaitTipLine, clock, won } from './parts.jsx'
 import RouteMap, { RouteSummary, useRoute, useMyPosition, useTrip } from './RouteMap.jsx'
 
@@ -65,6 +65,8 @@ export default function StoreDetail() {
             <Keywords list={s.keywords} />
           </div>
           <ul className="facts">
+            {s.getOff && <li><IconTrain size={18} /><b>{s.getOff}역에서 내리세요{s.along === 'home' ? ' (집 방향 내리는 역)' : s.along === 'transfer' ? ' (갈아타는 역)' : ''}</b></li>}
+            {!s.getOff && s.along && <li><IconTrain size={18} /><b>지하철 없이 걸어가요{s.along === 'walk' ? `, 다 먹고 ${s.stop}역에서 타요` : ''}</b></li>}
             <li><IconPin size={18} />{s.where}</li>
             <li><IconWon size={18} />1인 평균 {won(s.avgPrice)}</li>
             {s.keywords?.includes('서울사랑상품권') && <li><IconGift size={18} />서울사랑상품권으로 계산할 수 있어요(가게에서 결제)</li>}
