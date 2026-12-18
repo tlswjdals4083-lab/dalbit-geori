@@ -185,11 +185,12 @@ function Verify({ api, me, onDone, onSetup }) {
   const [owner, setOwner] = useState('')
   const [open, setOpen] = useState('')
   const [addr, setAddr] = useState('')
+  const [storeName, setStoreName] = useState(me.name ?? '')
   const [error, setError] = useState(null)
 
   async function submit() {
     try {
-      await api.post('/verification', { bizRegNo: no, ownerName: owner, openDate: open, address: addr })
+      await api.post('/verification', { bizRegNo: no, ownerName: owner, openDate: open, address: addr, storeName })
       onDone()
     } catch (e) {
       setError(e.message)
@@ -217,11 +218,12 @@ function Verify({ api, me, onDone, onSetup }) {
     <Phone clock={false}>
       <header className="pad stack divider" style={{ '--gap': '8px' }}>
         <Brand onBack={leave} backLabel="가게 코드 다시 넣기" />
-        <h1 style={{ fontSize: 22, lineHeight: 1.4 }}>{me.name}<br />사장님이 맞는지 확인할게요</h1>
+        <h1 style={{ fontSize: 22, lineHeight: 1.4 }}>가게와 사장님 정보를<br />확인할게요</h1>
         <p className="small sub" style={{ fontSize: 14 }}>사업자등록증에 적힌 대로 써 주세요.</p>
       </header>
       <main className="pad stack" style={{ '--gap': '14px' }}>
         {me.verifyStatus === 'rejected' && <p className="note warm">확인이 안 됐어요: {me.verifyNote}. 다시 적어 주세요.</p>}
+        <label className="stack small" style={{ '--gap': '6px' }}>가게 이름(간판 그대로)<input className="field" maxLength={30} placeholder="예: 달빛포차" value={storeName} onChange={(e) => setStoreName(e.target.value)} /></label>
         <label className="stack small" style={{ '--gap': '6px' }}>사업자등록번호<input className="field" inputMode="numeric" placeholder="000-00-00000" value={no} onChange={(e) => setNo(e.target.value)} /></label>
         <label className="stack small" style={{ '--gap': '6px' }}>대표자 이름<input className="field" value={owner} onChange={(e) => setOwner(e.target.value)} /></label>
         <label className="stack small" style={{ '--gap': '6px' }}>개업일<input className="field" type="date" value={open} onChange={(e) => setOpen(e.target.value)} /></label>
@@ -229,7 +231,7 @@ function Verify({ api, me, onDone, onSetup }) {
         <p className="small sub">영업 신고 자료와 자동으로 맞춰 본 뒤 구청이 확인해요.</p>
         {error && <p className="error" role="alert">{error}</p>}
       </main>
-      <footer className="foot"><button className="btn" disabled={!no || !owner || !open || !addr} onClick={submit}>확인 요청</button></footer>
+      <footer className="foot"><button className="btn" disabled={!storeName.trim() || !no || !owner || !open || !addr} onClick={submit}>확인 요청</button></footer>
     </Phone>
   )
 }

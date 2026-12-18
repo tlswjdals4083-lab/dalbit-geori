@@ -243,7 +243,7 @@ public class MerchantApi {
     return Map.of("ok", true);
   }
 
-  public record VerifyReq(String bizRegNo, String ownerName, String openDate, String address) {}
+  public record VerifyReq(String bizRegNo, String ownerName, String openDate, String address, String storeName) {}
 
   /**
    * 가게 인증 신청: 사업자등록번호(검증 숫자 확인), 대표자, 개업일. 구청·상인회가 인허가 자료와 대조해 승인하기 전에는 손님에게 보이지
@@ -264,6 +264,12 @@ public class MerchantApi {
     s.openDate = req.openDate();
     if (req.address() == null || req.address().isBlank()) throw ApiException.bad("ADDRESS_REQUIRED", "사업장 주소를 적어 주세요");
     s.address = req.address().strip();
+    // 가게 이름은 사장님이 간판 그대로 적는다(안 보내면 코드 받을 때 이름 유지)
+    if (req.storeName() != null) {
+      String nm = req.storeName().strip();
+      if (nm.isEmpty() || nm.length() > 30) throw ApiException.bad("BAD_STORE_NAME", "가게 이름은 1~30자예요");
+      s.name = nm;
+    }
     // 영업 신고(인허가) 자료, 착한가격업소 자료와 자동 대조 → 구청이 승인할 때 참고
     SeoulDataService.LicenseCheck lc = seoul.checkLicense(s.name, s.address);
     s.licenseStatus = lc.status();
