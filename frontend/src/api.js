@@ -51,7 +51,7 @@ async function request(method, path, body, headers = {}) {
   try { data = text ? JSON.parse(text) : null } catch { if (!res.ok) throw offline() }
   if (!res.ok) {
     if (res.status >= 500 && !data?.code) throw offline()
-    throw new ApiError(res.status, data?.code ?? 'ERROR', data?.message ?? '잠시 뒤 다시 시도해 주세요')
+    throw new ApiError(res.status, data?.code ?? 'ERROR', data?.message ?? `잠시 뒤 다시 시도해 주세요 (오류 ${res.status})`)
   }
   return data
 }

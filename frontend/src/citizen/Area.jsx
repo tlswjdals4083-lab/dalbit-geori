@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react'
-import { Circle, CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Circle, CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { citizen } from '../api.js'
 import { CONGEST } from './Congestion.jsx'
 import { FAR_M, distM } from './geo.js'
 
@@ -92,7 +94,56 @@ export function calmest(spots) {
   return mapSpots(spots).filter((s) => s.hop > 0 && s.rank > 0).sort((a, b) => a.rank - b.rank || a.hop - b.hop)[0]
 }
 
-export function AreaMap({ center, venueName, area, me, loc, height = 210 }) {
+/** 집 가는 길 지하철 노선(타는 역 → 내리는 역). 집 방향을 안 정했으면 null */
+export function useHomeLine(ev, trip) {
+  const [line, setLine] = useState(null)
+  const board = trip && (trip.board ?? (trip.routeKind === 'fastest' ? ev?.originStation : ev?.calmBoard))
+  const dest = trip?.destination
+  const key = board && dest ? `${board.name}>${dest.name}` : null
+  useEffect(() => {
+    if (!key) { setLine(null); return }
+    const q = `from=${encodeURIComponent(board.name)}&fromLat=${board.lat}&fromLng=${board.lng}&to=${encodeURIComponent(dest.name)}&toLat=${dest.lat}&toLng=${dest.lng}`
+    citizen.get(`/route/subway?${q}`).then((r) => setLine({ board, dest, color: dest.lineColor,
+      segments: r.segments.map((s) => ({ color: s.color, path: s.points })) }), () => setLine(null))
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return line
+}
+
+/** 노선 전체가 보이게 맞춘다(처음 한 번, 노선이 바뀔 때만) */
+function FitLine({ line, extra }) {
+  const map = useMap()
+  const pts = [...(line?.segments.flatMap((s) => s.path) ?? []), ...extra]
+  const key = line ? `${line.board.name}>${line.dest.name}|${extra.length}` : ''
+  useEffect(() => {
+    map.invalidateSize() // 집 방향을 정하면 지도가 커져서 크기를 다시 잰다
+    if (pts.length > 1) map.fitBounds(pts, { paddingTopLeft: [24, 40], paddingBottomRight: [24, 28], maxZoom: 15 })
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
+/** 가게 점: 한 번 누르면 이름, 이름이 뜬 점을 한 번 더 누르면 가게 화면 */
+function StoreDots({ stores }) {
+  const [picked, setPicked] = useState(null)
+  const nav = useNavigate()
+  return stores.filter((s) => s.lat && s.lng).map((s) => {
+    const on = picked === s.storeId
+    const go = s.status !== 'info' && s.status !== 'reserve'
+    const open = () => (on && go ? nav(`/store/${s.storeId}`) : setPicked(s.storeId))
+    return (
+      <CircleMarker key={s.storeId} center={[s.lat, s.lng]} radius={on ? 8 : 5}
+        pathOptions={{ color: '#fff', weight: 1.5, fillColor: s.status === 'queue' ? '#8A8F9C' : '#C2410C', fillOpacity: 1 }}
+        eventHandlers={{ click: open }}>
+        {on && (
+          <Tooltip permanent interactive direction="top" offset={[0, -8]} className="dottip" eventHandlers={{ click: open }}>
+            {s.name}{go ? ' ›' : ''}
+          </Tooltip>
+        )}
+      </CircleMarker>
+    )
+  })
+}
+
+export function AreaMap({ center, venueName, area, me, loc, height = 210, line = null, stores = null }) {
   const mapRef = useRef(null)
   // 지도 기준점은 내 위치. 행사장에서 멀면(3km 넘게) 행사장 주변을 먼저 보여 준다
   const meNear = me && distM(me, { lat: center[0], lng: center[1] }) < FAR_M
@@ -106,7 +157,7 @@ export function AreaMap({ center, venueName, area, me, loc, height = 210 }) {
   return (
     <section className="stack" style={{ '--gap': '6px' }}>
       <div className="row">
-        <b style={{ fontSize: 15 }}>행사장 주변 인파</b>
+        <b style={{ fontSize: 15 }}>{line ? `${line.dest.name}역 가는 길과 가게` : '행사장 주변 인파'}</b>
         {spots[0] && <span className="small sub">{spots[0].source}</span>}
       </div>
       <div style={{ height, borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
@@ -128,14 +179,25 @@ export function AreaMap({ center, venueName, area, me, loc, height = 210 }) {
           <CircleMarker center={center} radius={7} pathOptions={{ color: '#fff', fillColor: '#1B2140', fillOpacity: 1, weight: 3 }}>
             <Tooltip permanent direction="top" offset={[0, -6]}>{venueName}</Tooltip>
           </CircleMarker>
+          {line?.segments.map((sg, i) => [
+            <Polyline key={`lc${i}`} positions={sg.path} pathOptions={{ color: '#fff', weight: 7, opacity: 0.9, interactive: false }} />,
+            <Polyline key={`l${i}`} positions={sg.path} pathOptions={{ color: sg.color ?? line.color ?? '#996CAC', weight: 4.5, opacity: 0.9, interactive: false }} />,
+          ])}
+          {line && (
+            <CircleMarker center={[line.dest.lat, line.dest.lng]} radius={6} pathOptions={{ color: line.color ?? '#1B2140', fillColor: '#fff', fillOpacity: 1, weight: 3 }}>
+              <Tooltip permanent direction="bottom" offset={[0, 6]}>{line.dest.name}</Tooltip>
+            </CircleMarker>
+          )}
+          {stores && <StoreDots stores={stores} />}
           <MeMarker me={me} />
-          {meNear && <FlyOnce to={me} />}
+          {line ? <FitLine line={line} extra={[center, ...(stores ?? []).filter((s) => s.lat).map((s) => [s.lat, s.lng])]} /> : meNear && <FlyOnce to={me} />}
         </MapContainer>
         {(me || loc?.retry) && (
           <button type="button" className="mapbtn maplocbtn" onClick={onLocate}>{me ? '내 위치' : '위치 찾기'}</button>
         )}
       </div>
       {loc && <LocationNotice status={loc.status} accuracy={loc.accuracy} onRetry={loc.retry} />}
+      {stores?.length > 0 && <span className="small sub">주황 점은 가게(회색은 웨이팅 중)예요. 점을 누르면 이름이, 한 번 더 누르면 가게 화면이 열려요.</span>}
       <div className="conglegend">
         {[1, 2, 3, 4].map((r) => <span key={r}><i style={{ background: CONGEST[r].color }} />{CONGEST[r].label}</span>)}
       </div>

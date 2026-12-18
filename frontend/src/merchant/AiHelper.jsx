@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePoll } from '../api.js'
 import { Phone } from '../event.jsx'
 import { IconBack } from '../icons.jsx'
@@ -76,6 +76,7 @@ export default function AiHelper({ api, onBack }) {
             {open === kind && result[kind] && <Result kind={kind} r={result[kind]} />}
           </section>
         ))}
+        <Chat api={api} off={off} />
         <p className="small sub">가게 정보와 앱 기록(방문 수, 혜택, 리뷰 글)만 AI에 보내고, 손님 위치나 연락처는 보내지 않아요.</p>
       </main>
     </Phone>
@@ -111,5 +112,62 @@ function Result({ kind, r }) {
       {r.aiError && <p className="note warm">{r.aiError}</p>}
       {r.text && <span className="small sub">AI 추천, 참고용</span>}
     </div>
+  )
+}
+
+const ASK = ['오늘 손님이 몇 시쯤 몰릴까요?', '혼자 하는데 일손을 어떻게 나눌까요?', '대표 메뉴를 어떻게 알리면 좋을까요?']
+
+// 사장님이 직접 묻는 대화창. 대화는 이 화면에만 있고, 새로 열면 지워져요.
+function Chat({ api, off }) {
+  const [msgs, setMsgs] = useState([])
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const log = useRef(null)
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' }) }, [msgs, busy])
+
+  async function send(text) {
+    const q = text.trim()
+    if (!q || busy) return
+    const next = [...msgs, { role: 'me', text: q }]
+    setMsgs(next)
+    setDraft('')
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await api.post('/ai/chat', { messages: next.slice(-12) })
+      if (r.text) setMsgs([...next, { role: 'ai', text: r.text }])
+      else setError(r.aiError ?? '지금은 AI가 답하지 못했어요')
+    } catch (e) {
+      setError(e.message)
+    }
+    setBusy(false)
+  }
+
+  return (
+    <section className="aibox" aria-label="AI에게 직접 묻기">
+      <span className="stack" style={{ '--gap': '4px' }}>
+        <b style={{ fontSize: 17 }}>AI에게 직접 묻기</b>
+        <span className="small sub">우리 가게 정보와 오늘 행사를 알고 답해요. 궁금한 걸 편하게 물어보세요.</span>
+      </span>
+      {msgs.length === 0 && (
+        <div className="chips" style={{ border: 0, padding: 0, flexWrap: 'wrap' }}>
+          {ASK.map((q) => <button key={q} className="chiptab" disabled={off || busy} onClick={() => send(q)}>{q}</button>)}
+        </div>
+      )}
+      {msgs.length > 0 && (
+        <div className="chatlog" aria-live="polite" ref={log}>
+          {msgs.map((m, i) => <p key={i} className={'bubble ' + m.role}>{m.text}</p>)}
+          {busy && <p className="bubble ai sub">AI가 답을 쓰는 중이에요…</p>}
+        </div>
+      )}
+      {error && <p className="note warm">{error}</p>}
+      <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); send(draft) }}>
+        <input className="field" aria-label="AI에게 물어볼 말" placeholder={off ? 'AI 연결이 꺼져 있어요' : '예: 비 오는 날엔 뭘 준비할까요?'}
+          maxLength={300} value={draft} disabled={off} onChange={(e) => setDraft(e.target.value)} style={{ flex: 1 }} />
+        <button className="btn" style={{ width: 'auto', padding: '0 18px' }} disabled={off || busy || !draft.trim()}>보내기</button>
+      </form>
+      {msgs.length > 0 && <span className="small sub">AI 답변, 참고용. 이 대화는 저장하지 않아요.</span>}
+    </section>
   )
 }

@@ -6,7 +6,7 @@ import { Phone, useEvent } from '../event.jsx'
 import { IconAlert, IconBack, IconSun, IconTicket, IconTrain } from '../icons.jsx'
 import { StoreRow, clock } from './parts.jsx'
 import { KEYWORDS } from '../merchant/StoreInfo.jsx'
-import { AreaMap, LeaveCard, groupByStop, hopLabel } from './Area.jsx'
+import { AreaMap, LeaveCard, groupByStop, hopLabel, useHomeLine } from './Area.jsx'
 import { useMyLocation } from './location.js'
 import { useInstall } from '../install.js'
 import PushOptIn from './PushOptIn.jsx'
@@ -96,6 +96,7 @@ function EventHome() {
   // 노선 순서(행사장 앞 → 타는 역 → 지나는 역·갈아타는 역 → 내리는 역). 같은 역 안에서는 목록 순서(바로 입장 먼저) 유지
   const stops = groupByStop([...seat].sort((a, b) => a.routeOrder - b.routeOrder))
   const midway = stops.some((g) => g.along === 'pass' || g.along === 'transfer')
+  const homeLine = useHomeLine(ev, trip)
 
   return (
     <Phone tabs>
@@ -123,7 +124,8 @@ function EventHome() {
 
       {ev && (
         <div style={{ padding: '0 20px 10px' }} className="stack">
-          <AreaMap center={[ev.venueLat, ev.venueLng]} venueName={ev.venue} area={area} me={me} loc={loc} />
+          <AreaMap center={[ev.venueLat, ev.venueLng]} venueName={ev.venue} area={area} me={me} loc={loc}
+            line={homeLine} stores={open} height={homeLine ? 280 : 210} />
           {!ev.ended && !upcoming && <LeaveCard area={area} />}
         </div>
       )}

@@ -111,7 +111,7 @@ export default function StoreInfo({ api, me, info, onChange }) {
           <input className="field" maxLength={100} placeholder="예: 1986년부터 한자리, 순댓국과 수육" value={info.intro} onChange={(e) => set({ intro: e.target.value })} />
         </label>
         <label className="stack small" style={{ '--gap': '6px' }}>1인 평균 금액(원)
-          <input className="field" type="number" inputMode="numeric" min={0} step={1000} value={info.avgPrice} onChange={(e) => set({ avgPrice: e.target.value })} />
+          <input className="field" type="number" inputMode="numeric" min={0} step={1000} max={300000} value={info.avgPrice} onChange={(e) => set({ avgPrice: e.target.value })} />
         </label>
       </section>
 
@@ -161,7 +161,7 @@ export default function StoreInfo({ api, me, info, onChange }) {
             <div className="row" style={{ gap: 6 }}>
               {i === 0 && <span className="badge sig">대표</span>}
               <input className="field" aria-label="메뉴 이름" placeholder="메뉴 이름" maxLength={40} value={m.name} onChange={(e) => setMenu(i, { name: e.target.value })} style={{ flex: 2 }} />
-              <input className="field" aria-label="가격(원)" type="number" inputMode="numeric" placeholder="가격" min={0} step={500} value={m.price} onChange={(e) => setMenu(i, { price: e.target.value })} style={{ flex: 1 }} />
+              <input className="field" aria-label="가격(원)" type="number" inputMode="numeric" placeholder="가격" min={0} step={500} max={1000000} value={m.price} onChange={(e) => setMenu(i, { price: e.target.value })} style={{ flex: 1 }} />
             </div>
             <input className="field" aria-label="메뉴 설명" placeholder="한 줄 설명(없어도 돼요)" maxLength={100} value={m.description} onChange={(e) => setMenu(i, { description: e.target.value })} />
             <div className="row" style={{ justifyContent: 'flex-start', gap: 8 }}>

@@ -84,6 +84,8 @@ await mh('PUT', '/merchant/store', { keywords: ['조용한', '야장'] })
 assert.deepEqual((await mh('GET', '/merchant/me')).keywords, ['조용한', '야장'])
 assert.equal((await fails(() => mh('PUT', '/merchant/store', { keywords: ['노래방'] })))?.body?.code, 'BAD_KEYWORD')
 await mh('PUT', '/merchant/store', { keywords: kw })
+assert.equal((await fails(() => mh('PUT', '/merchant/menus', [{ name: '시험', price: 9999999999 }])))?.body?.code, 'BAD_INPUT', '21억 넘는 가격은 이유를 알려 줌')
+assert.equal((await fails(() => mh('PUT', '/merchant/store', { avgPrice: 9999999999 })))?.body?.code, 'BAD_INPUT')
 step('야장 키워드: 시연 가게 표시, 사장님 저장, 엉뚱한 키워드 막힘')
 
 // 5. 예매 연결: 누른 횟수만 세고 구청 정산 카드에 보인다
@@ -108,6 +110,12 @@ await g1('DELETE', '/taste/push')
 assert.equal((await fails(() => client({ 'X-Device-Id': randomUUID() })('PUT', '/taste/push', { endpoint: ep, keys, taste: 'kpop||' })))?.status >= 400, true, '동의 안 한 기기는 막힘')
 step(`취향 알림: 형식 검사, 켜면 지금 맞는 행사 ${on.matched}개로 확인 알림, 끄기`)
 
+// 6-2. 가게 정보에서 미리 예약 팀 수를 정하면 사장님 화면에 그대로
+const before2 = (await mh('GET', '/merchant/me')).preBookTeams
+assert.equal((await mh('PUT', '/merchant/store', { preBookTeams: 2 })).preBookTeams, 2)
+await mh('PUT', '/merchant/store', { preBookTeams: before2 })
+step('형식이 틀린 숫자는 이유를 알려 주고, 미리 예약 팀 수 저장')
+
 // 7. 사장님 AI 도우미: 운영 팁(준비·마감 시각), 혜택 추천, 매출 시뮬레이터 숫자
 const ai = client({ 'X-Merchant-Token': `demo-store-${store('광희동양꼬치').storeId}` })
 const hasKey = (await ai('GET', '/merchant/ai')).enabled
@@ -123,6 +131,10 @@ step(`AI 도우미: 시뮬레이터 ${sales.scenarios.length}개 경우, 운영 
 // 8. 구청 AI 보고서
 const rep = await ad('POST', `/admin/events/${DDP}/ai-report`, {})
 if (hasKey) assert.ok(rep.text || rep.aiError)
+const chat = await ai('POST', '/merchant/ai/chat', { messages: [{ role: 'me', text: '오늘 몇 시쯤 손님이 올까요?' }] })
+if (hasKey) assert.ok(chat.text || chat.aiError)
+assert.equal((await fails(() => ai('POST', '/merchant/ai/chat', { messages: [] })))?.body?.code, 'BAD_CHAT')
+step(`AI 대화: ${chat.text ? '답 받음' : chat.aiError ? 'AI 실패' : '키 없음'}, 빈 질문 막힘`)
 step(`구청 AI 보고서: ${rep.text ? '초안 받음' : rep.aiError ? 'AI 실패' : '키 없음'}`)
 
 console.log('ALL OK')

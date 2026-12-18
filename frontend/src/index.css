@@ -284,6 +284,10 @@ a.mini { display: inline-flex; align-items: center; text-decoration: none; color
 .ask form > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* 사장님 AI 도우미 */
 .aibox { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.chatlog { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+.bubble { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 15px; line-height: 1.6; white-space: pre-wrap; max-width: 88%; }
+.bubble.me { align-self: flex-end; background: var(--tarp); color: #fff; border-bottom-right-radius: 4px; }
+.bubble.ai { align-self: flex-start; background: var(--wash); border-bottom-left-radius: 4px; }
 .aitext { white-space: pre-wrap; font-size: 15px; line-height: 1.65; background: var(--wash); border-radius: 8px; padding: 12px; margin: 0; }
 .aitable { width: 100%; border-collapse: collapse; font-size: 14px; }
 .aitable th, .aitable td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--line); }
@@ -291,3 +295,5 @@ a.mini { display: inline-flex; align-items: center; text-decoration: none; color
 .aitable thead th { color: var(--sub); font-weight: 600; }
 .badge.taste { background: #FFF1E6; color: var(--tarp-dark); border: 1px solid var(--tarp); }
 .chiptab.mine:not(.on) { background: #FFF1E6; color: var(--tarp-dark); font-weight: 600; }
+
+.leaflet-tooltip.dottip { font-weight: 700; font-size: 13px; padding: 4px 8px; }

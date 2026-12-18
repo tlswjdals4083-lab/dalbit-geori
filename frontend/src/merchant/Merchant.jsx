@@ -276,11 +276,12 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
   const [tables, setTables] = useState(me.tableCount || 4)
   const [lastOrder, setLastOrder] = useState(me.lastOrder?.replace(/^2([4-9]):/, (_, d) => `0${d - 4}:`) ?? '23:30')
   const [info, setInfo] = useState(() => infoFrom(me))
+  const [preBook, setPreBook] = useState(me.preBookTeams ?? 0)
   const [error, setError] = useState(null)
 
   async function save() {
     try {
-      await api.put('/store', { tableCount: tables, lastOrder })
+      await api.put('/store', { tableCount: tables, lastOrder, preBookTeams: Math.min(preBook, tables) })
       await saveInfo(api, info)
       onDone()
     } catch (e) {
@@ -304,6 +305,20 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
         <div className="row">
           <label htmlFor="lo" style={{ fontSize: 16, fontWeight: 700 }}>라스트오더</label>
           <input id="lo" type="time" className="field strong" style={{ width: 140, textAlign: 'center' }} value={lastOrder} onChange={(e) => setLastOrder(e.target.value)} />
+        </div>
+        <div className="stack" style={{ '--gap': '8px' }}>
+          <span style={{ fontSize: 16, fontWeight: 700 }}>다가오는 행사 미리 예약</span>
+          <div className="chips" style={{ border: 0, padding: 0 }} aria-label="미리 예약 받기">
+            <button type="button" className={'chiptab' + (preBook === 0 ? ' on' : '')} aria-pressed={preBook === 0} onClick={() => setPreBook(0)}>받지 않아요</button>
+            <button type="button" className={'chiptab' + (preBook > 0 ? ' on' : '')} aria-pressed={preBook > 0} onClick={() => setPreBook((n) => n || Math.min(2, tables))}>받아요</button>
+          </div>
+          {preBook > 0 && (
+            <div className="row">
+              <span className="small sub">행사마다 몇 팀까지 받을까요?</span>
+              <Stepper value={Math.min(preBook, tables)} min={1} max={tables} onChange={setPreBook} label="미리 예약 팀" />
+            </div>
+          )}
+          <p className="small sub" style={{ margin: 0 }}>받으면 손님이 행사 탭의 '다가오는 행사'에서 귀갓길 시각에 맞춰 미리 예약해요. 들어온 예약은 '예약 관리'에서 보고 취소할 수 있어요.</p>
         </div>
         <p className="small sub">손님께 드릴 혜택은 행사 날 "오늘 손님 받으세요?" 화면에서 골라요.</p>
         <StoreInfo api={api} me={me} info={info} onChange={setInfo} />

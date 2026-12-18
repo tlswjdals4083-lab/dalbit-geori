@@ -476,6 +476,8 @@ public class CitizenApi {
       m.put("hop", hop);
       m.put("where", Util.exitLabel(stopName, s.exitName));
       m.put("distanceM", meters);
+      m.put("lat", s.lat); // 지도에 가게 점(가게 위치는 공개 정보)
+      m.put("lng", s.lng);
       m.put("walkMin", s.walkMin);
       m.put("status", status);
       m.put("availableTables", avail);

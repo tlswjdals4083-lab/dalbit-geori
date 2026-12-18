@@ -109,6 +109,37 @@ public class MerchantAiApi {
     return m;
   }
 
+  public record ChatMsg(String role, String text) {}
+  public record ChatReq(List<ChatMsg> messages) {}
+  static final int CHAT_TURNS = 12, CHAT_CHARS = 300;
+
+  /** 사장님이 직접 묻는 대화: 가게 정보·오늘 행사 자료와 지난 대화(화면이 들고 있다가 보냄)로 답한다. 대화는 서버에 남기지 않는다 */
+  @PostMapping("/chat")
+  public Map<String, Object> chat(@RequestHeader("X-Merchant-Token") String token, @RequestBody ChatReq req) {
+    Store s = merchant.auth(token, true);
+    List<ChatMsg> msgs = req == null || req.messages() == null ? List.of() : req.messages();
+    if (msgs.isEmpty() || msgs.size() > CHAT_TURNS * 2 || !"me".equals(msgs.get(msgs.size() - 1).role()))
+      throw ApiException.bad("BAD_CHAT", "질문을 써 주세요");
+    msgs = msgs.subList(Math.max(0, msgs.size() - CHAT_TURNS), msgs.size()); // 최근 대화만 보낸다
+    StringBuilder sb = new StringBuilder(facts(s, merchant.storeEvent(s))).append("\n\n지금까지 대화:\n");
+    for (ChatMsg m : msgs) {
+      String text = m.text() == null ? "" : m.text().strip();
+      if (text.isEmpty() || ("me".equals(m.role()) && text.length() > CHAT_CHARS))
+        throw ApiException.bad("BAD_CHAT", "질문은 " + CHAT_CHARS + "자까지 쓸 수 있어요");
+      sb.append("me".equals(m.role()) ? "사장님: " : "도우미: ").append(text.length() > 800 ? text.substring(0, 800) : text).append('\n');
+    }
+    sb.append("""
+
+        요청: 사장님의 마지막 말에 답해 주세요.
+        - 가게 운영·손님 맞이·메뉴·혜택·오늘 행사에 관한 질문이면 자료를 근거로 4줄 안에서 답하기. 자료에 없는 숫자는 만들지 않기.
+        - 가게 운영과 관계없는 질문이면 한 줄로 정중히 가게 운영 질문을 부탁하기.
+        - 사장님이 세금·법률·위생 규정을 물었을 때만 구청이나 전문가에게 확인하라고 덧붙이기.
+        """);
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("text", text("chat-" + s.id, sb.toString(), m)); // 운영 팁과 따로 세어 대화가 팁을 막지 않게
+    return m;
+  }
+
   public record SalesReq(Integer tables, Integer discountPct) {}
 
   /** 매출 시뮬레이터: 비워 둘 테이블과 할인율로 오늘 예상 팀·매출·수수료. 계산은 코드, 설명은 AI */
