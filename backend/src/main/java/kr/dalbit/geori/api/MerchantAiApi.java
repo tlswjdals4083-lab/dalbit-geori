@@ -78,7 +78,9 @@ public class MerchantAiApi {
         - 음악이나 가게 TV 화면(예: 공연한 가수의 노래, 경기 하이라이트), 대표 메뉴·재료 준비, 일손·회전, 혜택 안내 중에서 고르기.
         - 음악이나 중계 화면을 권하면 마지막에 '매장 음악·중계는 저작권·중계권을 확인하세요' 한 줄을 붙이기.
         """;
-    return Map.of("text", text("store-" + s.id, prompt));
+    Map<String, Object> m = new LinkedHashMap<>(); // 키가 없으면 text가 null이라 Map.of는 못 쓴다
+    m.put("text", text("store-" + s.id, prompt, m));
+    return m;
   }
 
   /** 반응 좋았던 혜택: 행사마다 가게 혜택과 방문 수를 모아 보여 주고, AI가 이 가게에 맞는 혜택 문구를 추천 */
@@ -251,10 +253,11 @@ public class MerchantAiApi {
   }
 
   /** AI에게 줄 가게·행사 자료(손님 개인정보는 넣지 않는다) */
+  /** 라스트오더가 자정을 넘으면 "새벽 1:30"처럼 쓴다(25:30을 AI가 그대로 옮기지 않게) */
   String facts(Store s, Event e) {
     StringBuilder sb = new StringBuilder("자료").append("simulation".equals(e.mode) ? "(시연 데이터)" : "").append(":\n");
     sb.append("- 가게: ").append(s.name).append(", ").append(s.category).append(", 테이블 ").append(s.tableCount).append("개, 1인 평균 ")
-        .append(String.format("%,d", s.avgPrice)).append("원, 라스트오더 ").append(Util.hhmm(s.lastOrderMin)).append('\n');
+        .append(String.format("%,d", s.avgPrice)).append("원, 라스트오더 ").append(s.lastOrderMin >= 1440 ? "새벽 " + Util.hhmm(s.lastOrderMin - 1440) : Util.hhmm(s.lastOrderMin)).append('\n');
     List<String> kw = MerchantApi.keywordList(s);
     if (!kw.isEmpty()) sb.append("- 분위기·특징: ").append(String.join(", ", kw)).append('\n');
     List<String> sig = menus.findByStoreIdOrderBySortOrderAsc(s.id).stream().limit(5).map(x -> x.name + (x.signature ? "(대표)" : "")).toList();

@@ -42,7 +42,8 @@ public class AiService {
   private final Map<String, Deque<Instant>> calls = new ConcurrentHashMap<>();
 
   public AiService(@Value("${GEMINI_API_KEY:}") String key,
-      @Value("${GEMINI_MODEL:gemini-3.6-flash,gemini-3.5-flash,gemini-2.5-flash}") String models) {
+      // lite 모델이 먼저: 2026-12 기준 flash는 몰릴 때 503이나 60초 넘게 걸리고, lite는 3~8초
+      @Value("${GEMINI_MODEL:gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-3.6-flash}") String models) {
     this.key = key == null ? "" : key.strip();
     this.models = Arrays.stream(models.split(",")).map(String::strip).filter(m -> !m.isEmpty()).toList();
   }
@@ -88,15 +89,21 @@ public class AiService {
         "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt)))),
         "generationConfig", Map.of("temperature", 0.6, "maxOutputTokens", 4096));
     String payload = json.writeValueAsString(body);
+    boolean busy = false; // 어떤 모델이 몰리거나 늦어서 다음 모델로 넘어갔는지
     for (String model : order) {
       try {
         HttpRequest req = HttpRequest.newBuilder(URI.create(BASE + model + ":generateContent"))
-            .timeout(Duration.ofSeconds(40))
+            .timeout(Duration.ofSeconds(20))
             .header("Content-Type", "application/json")
             .header("x-goog-api-key", key)
             .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8)).build();
         HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (res.statusCode() == 404) continue; // 없는 모델 이름
+        if (res.statusCode() == 503 || res.statusCode() == 500) { // 모델이 몰림: 다음 모델로
+          log.warn("Gemini {} 응답 {}, 다음 모델로", model, res.statusCode());
+          busy = true;
+          continue;
+        }
         if (res.statusCode() == 429) throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "AI_QUOTA", "AI 사용량이 다 찼어요. 잠시 뒤 다시 해 주세요");
         if (res.statusCode() != 200) {
           log.warn("Gemini {} 응답 {}", model, res.statusCode()); // 응답 본문에는 요청 내용이 섞일 수 있어 남기지 않는다
@@ -109,7 +116,8 @@ public class AiService {
       } catch (ApiException ex) {
         throw ex;
       } catch (java.net.http.HttpTimeoutException ex) {
-        throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "AI_TIMEOUT", "AI 답이 늦어요. 잠시 뒤 다시 해 주세요");
+        log.warn("Gemini {} 20초 안에 답 없음, 다음 모델로", model);
+        busy = true;
       } catch (InterruptedException ex) {
         Thread.currentThread().interrupt();
         throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_FAILED", "AI가 답하지 못했어요");
@@ -118,6 +126,7 @@ public class AiService {
         throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_FAILED", "AI가 답하지 못했어요. 잠시 뒤 다시 해 주세요");
       }
     }
+    if (busy) throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "AI_TIMEOUT", "AI 답이 늦어요. 잠시 뒤 다시 해 주세요");
     log.warn("Gemini 모델 후보 {}가 모두 없어요(GEMINI_MODEL로 바꿀 수 있음)", models);
     throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_NO_MODEL", "쓸 수 있는 AI 모델을 찾지 못했어요");
   }
