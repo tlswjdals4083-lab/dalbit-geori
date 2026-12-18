@@ -127,15 +127,14 @@ function StoreDots({ stores }) {
   const nav = useNavigate()
   return stores.filter((s) => s.lat && s.lng).map((s) => {
     const on = picked === s.storeId
-    const go = s.status !== 'info' // 목록과 같이: 행사 전(미리 예약) 가게도 상세에서 날짜 예약을 본다
-    const open = () => (on && go ? nav(`/store/${s.storeId}`) : setPicked(s.storeId))
+    const open = () => (on ? nav(`/store/${s.storeId}`) : setPicked(s.storeId))
     return (
       <CircleMarker key={s.storeId} center={[s.lat, s.lng]} radius={on ? 8 : 5}
         pathOptions={{ color: '#fff', weight: 1.5, fillColor: s.status === 'queue' ? '#8A8F9C' : '#C2410C', fillOpacity: 1 }}
         eventHandlers={{ click: open }}>
         {on && (
           <Tooltip permanent interactive direction="top" offset={[0, -8]} className="dottip" eventHandlers={{ click: open }}>
-            {s.name}{go ? ' ›' : ''}
+            {s.name} ›
           </Tooltip>
         )}
       </CircleMarker>

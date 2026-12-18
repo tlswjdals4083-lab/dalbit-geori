@@ -68,11 +68,9 @@ export function Keywords({ list, sig }) {
 
 /** 식당 목록 한 줄: 이름·별점 / 출구에서 몇 분 / 웨이팅·1인 금액 / (있으면) 오늘만 혜택 */
 export function StoreRow({ s, pre }) {
-  // 서울 행사(등록 안 됨)는 앱 가게가 아니라 상세가 없다. 행사 전(미리 예약)은 상세에서 가게 정보·날짜 예약을 본다
-  const still = s.status === 'info'
-  const Tag = still ? 'div' : Link
+  // 서울 행사(등록 안 됨)·행사 전(미리 예약)은 상세에서 가게 정보·날짜 예약을 본다
   return (
-    <Tag {...(still ? {} : { to: `/store/${s.storeId}` })} className="listrow">
+    <Link to={`/store/${s.storeId}`} className="listrow">
       <span style={{ position: 'relative', flex: 'none' }}>
         <Thumb src={s.photo} group={s.group} size={76} />
         {s.benefit && <span className="thumbtag">혜택</span>}
@@ -96,6 +94,6 @@ export function StoreRow({ s, pre }) {
         <PerkLine text={s.perk} />
         <WaitTipLine t={s.waitTip} />
       </span>
-    </Tag>
+    </Link>
   )
 }

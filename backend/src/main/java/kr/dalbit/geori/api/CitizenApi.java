@@ -568,6 +568,54 @@ public class CitizenApi {
 
   // ---------- 가게, 홀드, 대기 (C10~C20) ----------
 
+  /** 서울 행사(등록 안 됨) 주변 가게 상세: 행사 없이 가게 정보·메뉴·리뷰만. 자리 맡기는 등록 행사에서만, 예약은 날짜 예약으로 */
+  @GetMapping("/places/stores/{storeId}")
+  public Map<String, Object> placeStore(@PathVariable Long storeId) {
+    Store s = stores.findById(storeId).filter(x -> x.active && "verified".equals(x.verifyStatus)).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "가게를 찾을 수 없어요"));
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("storeId", s.id);
+    m.put("name", s.name);
+    m.put("category", s.category);
+    m.put("intro", s.intro);
+    m.put("keywords", MerchantApi.keywordList(s));
+    m.put("lat", s.lat);
+    m.put("lng", s.lng);
+    Optional<Station> near = stations.findById(s.stationId);
+    m.put("where", near.map(st -> Util.exitLabel(st.name, s.exitName) + "에서 걸어서 " + s.walkMin + "분").orElse("걸어서 " + s.walkMin + "분"));
+    near.ifPresent(st -> m.put("station", Map.of("name", st.name, "lat", st.lat, "lng", st.lng)));
+    m.put("lastOrder", Util.hhmm(s.lastOrderMin));
+    m.put("benefit", s.benefitHidden ? null : s.benefitText);
+    m.put("group", groupOf(s.category));
+    m.put("goodPrice", s.goodPrice);
+    m.put("moonMarket", Util.moonMarket(s.lat, s.lng, s.keywords));
+    m.put("bookOpen", PreBookApi.teams(s) > 0);
+    m.put("upcoming", true); // 화면은 '행사 전'처럼: 정보와 날짜 예약만
+    m.put("ended", false);
+    m.put("seoul", true);
+    m.put("rating", Math.round(reviews.avgRating(s.id) * 10) / 10.0);
+    m.put("reviewCount", reviews.countByStoreId(s.id));
+    m.put("reviews", reviews.findTop20ByStoreIdOrderByIdDesc(s.id).stream().map(r -> {
+      Map<String, Object> rm = new LinkedHashMap<>();
+      rm.put("rating", r.rating);
+      rm.put("text", r.text);
+      rm.put("date", r.createdAt.atZone(EventService.SEOUL).toLocalDate().toString());
+      rm.put("demo", r.demo);
+      return rm;
+    }).toList());
+    m.put("avgPrice", s.avgPrice);
+    m.put("photos", s.photoUrls == null || s.photoUrls.isBlank() ? List.of() : Arrays.stream(s.photoUrls.split(",")).map(String::strip).toList());
+    m.put("menus", menus.findByStoreIdOrderBySortOrderAsc(s.id).stream().map(x -> {
+      Map<String, Object> mm = new LinkedHashMap<>();
+      mm.put("name", x.name);
+      mm.put("description", x.description);
+      mm.put("price", x.price);
+      mm.put("signature", x.signature);
+      mm.put("photoUrl", x.photoUrl);
+      return mm;
+    }).toList());
+    return m;
+  }
+
   @GetMapping("/events/{eventId}/stores/{storeId}")
   public Map<String, Object> store(@RequestHeader("X-Device-Id") String dev, @PathVariable Long eventId, @PathVariable Long storeId) {
     Event e = events.get(eventId);

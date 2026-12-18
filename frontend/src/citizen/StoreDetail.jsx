@@ -13,14 +13,17 @@ const TABS = [['wait', '웨이팅'], ['book', '날짜 예약'], ['menu', '메뉴
 // 가게 상세: 사진, 요약, 혜택, 가는 길 지도(고른 동선), 웨이팅/메뉴/리뷰 탭, 아래 고정 버튼
 export default function StoreDetail() {
   const { storeId } = useParams()
-  const { ev } = useEvent()
+  const { ev: ctxEv, joined } = useEvent()
+  // 서울 행사 주변 미리 보기: 등록 행사와 섞지 않고 가게 정보·날짜 예약만
+  const seoul = joined?.type === 'seoul'
+  const ev = seoul ? null : ctxEv
   const nav = useNavigate()
   const [tab, setTab] = useState(null)
   const [party, setParty] = useState(2)
   const [error, setError] = useState(null)
   const trip = useTrip(ev)
-  const [s] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/stores/${storeId}`) : Promise.resolve(null)), 5000, [ev?.eventId, storeId])
-  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : null, s)
+  const [s] = usePoll(() => (ev ? citizen.get(`/events/${ev.eventId}/stores/${storeId}`) : seoul ? citizen.get(`/places/stores/${storeId}`) : Promise.resolve(null)), 5000, [ev?.eventId, seoul, storeId])
+  const start = useMyPosition(ev ? { lat: ev.venueLat, lng: ev.venueLng } : seoul ? { lat: joined.lat, lng: joined.lng } : null, s)
 
   async function act(kind, replace = false) {
     setError(null)
@@ -47,7 +50,7 @@ export default function StoreDetail() {
   const shown = tab ?? (s.upcoming ? 'book' : 'wait')
 
   let cta
-  if (s.upcoming && !s.bookOpen) cta = <button className="btn" disabled>앱 예약은 안 받아요, 행사 날 자리 맡기</button>
+  if (s.upcoming && !s.bookOpen) cta = <button className="btn" disabled>{s.seoul ? '앱 예약은 안 받는 가게예요' : '앱 예약은 안 받아요, 행사 날 자리 맡기'}</button>
   else if (s.upcoming) cta = <button className="btn" onClick={() => { setTab('book'); document.querySelector('.tabs')?.scrollIntoView({ behavior: 'smooth' }) }}>날짜 골라 예약하기</button>
   else if (!s.open) cta = <button className="btn" disabled>오늘은 손님을 받지 않아요</button>
   else if (full) cta = <button className="btn" disabled={!s.queueOpen} onClick={() => act('queue')}>{s.queueOpen ? '웨이팅 하기' : '대기를 받지 않아요'}</button>
@@ -83,7 +86,7 @@ export default function StoreDetail() {
             <div className="dealcard">
               <span className="dealcard-icon"><IconGift size={24} /></span>
               <span className="stack" style={{ '--gap': '2px' }}>
-                <span className="small" style={{ fontWeight: 700 }}>{s.upcoming ? '행사 날 행사 손님만' : '오늘 행사 손님만'}</span>
+                <span className="small" style={{ fontWeight: 700 }}>{s.seoul ? '달빛거리 등록 행사 날 손님만' : s.upcoming ? '행사 날 행사 손님만' : '오늘 행사 손님만'}</span>
                 <b style={{ fontSize: 17 }}>{s.benefit}</b>
                 <span className="small" style={{ opacity: 0.8 }}>계산할 때 앱 화면을 보여 주세요</span>
               </span>
@@ -109,7 +112,7 @@ export default function StoreDetail() {
 
         {shown === 'book' && <DayBook storeId={s.storeId} name={s.name} />}
 
-        {shown === 'wait' && s.upcoming && <p className="pad note">행사 날 저녁에 빈 테이블과 웨이팅이 여기에 떠요. 미리 가려면 '날짜 예약'에서 예약하세요.</p>}
+        {shown === 'wait' && s.upcoming && <p className="pad note">{s.seoul ? '빈자리 맡기와 웨이팅은 달빛거리 등록 행사 날에 열려요.' : '행사 날 저녁에 빈 테이블과 웨이팅이 여기에 떠요.'} 미리 가려면 '날짜 예약'에서 예약하세요.</p>}
 
         {shown === 'wait' && !s.upcoming && (
           <section className="pad stack" style={{ '--gap': '12px' }}>
