@@ -68,7 +68,9 @@ public class SeoulDataService {
     String url = BASE + key + "/json/" + service + "/" + from + "/" + to + "/" + (arg == null ? "" : URLEncoder.encode(arg, StandardCharsets.UTF_8).replace("+", "%20"))
         + (rawPath == null ? "" : rawPath);
     try {
-      HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).GET().build(),
+      // 실시간 도시데이터는 손님 화면이 기다리는 요청 안에서 불러서 짧게, 한꺼번에 받는 목록은 길게
+      Duration wait = Duration.ofSeconds(service.startsWith("citydata") ? 5 : 15);
+      HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(wait).GET().build(),
           HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
       return json.readValue(res.body(), Map.class);
     } catch (Exception e) {
@@ -254,7 +256,10 @@ public class SeoulDataService {
       return out;
     } catch (Exception e) {
       log.warn("도시데이터 {} 실패: {}", area, e.getMessage());
-      return c != null ? c.value() : Map.of();
+      // 실패도 1분 기억한다: 안 그러면 2초마다 오는 손님 화면 요청이 매번 다시 기다린다
+      Map<String, Object> keep = c != null ? c.value() : Map.of();
+      cityCache.put(area, new Cached(keep, Instant.now().minusSeconds(240)));
+      return keep;
     }
   }
 

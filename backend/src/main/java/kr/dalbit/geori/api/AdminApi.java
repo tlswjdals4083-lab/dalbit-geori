@@ -166,7 +166,7 @@ public class AdminApi {
     List<Map<String, Object>> kpis = List.of(
         kpi("알림 받은 사람", subscribers + "명", "내릴 역을 고른 사람"),
         kpi("골목까지 간 비율", subscribers == 0 ? "집계 중" : Math.round(acts.visitorsWithTrip(e.id) * 100.0 / subscribers) + "%", "방문 확인 " + visits + "팀"),
-        kpi("자리 없어 돌려보낸 요청", rejected + "건", "좌석보다 많이 내준 적은 0건"),
+        kpi("자리 없어 돌려보낸 요청", rejected + "건", "남은 테이블이 없을 때 막은 자리 맡기"),
         crowdKpi(e),
         kpi("가장 붐빈 역", top, "직전 같은 요일 평균 대비"),
         liveCommerceKpi(e));

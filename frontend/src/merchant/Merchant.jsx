@@ -4,8 +4,9 @@ import { merchant, role, usePoll } from '../api.js'
 import OwnerPush from './OwnerPush.jsx'
 import QRCode from 'qrcode'
 import { Phone } from '../event.jsx'
-import { IconBack, IconSeat, IconShop } from '../icons.jsx'
+import { IconBack, IconChart, IconSeat, IconShop } from '../icons.jsx'
 import Bookings from './Bookings.jsx'
+import AiHelper from './AiHelper.jsx'
 import AddressSearch from './AddressSearch.jsx'
 import StoreInfo, { infoFrom, saveInfo } from './StoreInfo.jsx'
 
@@ -17,7 +18,7 @@ export default function Merchant() {
   const [error, setError] = useState(null)
   const [view, setView] = useState(null)
   const [version, setVersion] = useState(0)
-  const [tab, setTab] = useState('today') // 영업 화면 아래 탭: today(오늘 손님) | bookings(예약 관리)
+  const [tab, setTab] = useState('today') // 영업 화면 아래 탭: today(오늘 손님) | bookings(예약 관리) | ai(AI 도우미)
   const goTab = (t) => { setTab(t); window.scrollTo(0, 0) }
 
   const nav = useNavigate()
@@ -57,7 +58,7 @@ export default function Merchant() {
     <>
       {view === 'setup' && <Setup api={api} me={me} onCancel={() => setView(null)} onDone={() => { load(); setVersion((v) => v + 1); setView(null) }} />}
       <div style={{ display: view === 'setup' ? 'none' : 'contents' }}>
-        {tab === 'bookings' ? <Bookings api={api} onBack={() => goTab('today')} /> : <Today api={api} version={version} onSetup={() => setView('setup')} onBookings={() => setTab('bookings')} />}
+        {tab === 'ai' ? <AiHelper api={api} onBack={() => goTab('today')} /> : tab === 'bookings' ? <Bookings api={api} onBack={() => goTab('today')} /> : <Today api={api} version={version} onSetup={() => setView('setup')} onBookings={() => setTab('bookings')} />}
         <OwnerTabs tab={tab} onTab={goTab} />
       </div>
     </>
@@ -72,6 +73,7 @@ function OwnerTabs({ tab, onTab }) {
     <nav className="tabbar" aria-label="사장님 메뉴">
       {item('today', <IconShop />, '오늘 손님')}
       {item('bookings', <IconSeat />, '예약 관리')}
+      {item('ai', <IconChart />, 'AI 도우미')}
     </nav>
   )
 }

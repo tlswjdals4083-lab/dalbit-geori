@@ -281,3 +281,10 @@ a.mini { display: inline-flex; align-items: center; text-decoration: none; color
 .ask form { display: flex; flex-direction: column; gap: 18px; }
 .ask p { font-size: 17px; line-height: 1.5; white-space: pre-line; word-break: keep-all; }
 .ask form > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* 사장님 AI 도우미 */
+.aibox { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.aitext { white-space: pre-wrap; font-size: 15px; line-height: 1.65; background: var(--wash); border-radius: 8px; padding: 12px; margin: 0; }
+.aitable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.aitable th, .aitable td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.aitable th:first-child, .aitable td:first-child { text-align: left; }
+.aitable thead th { color: var(--sub); font-weight: 600; }

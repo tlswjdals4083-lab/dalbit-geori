@@ -205,3 +205,34 @@ export function EndCheckCard({ id }) {
     </section>
   )
 }
+
+/** AI 보고서: 위 집계(요약 지표, 참여 가게, 분산 혜택 효과, 정산)를 Gemini가 읽고 결과 보고서 초안을 쓴다 */
+export function AiReportCard({ id }) {
+  const [s] = usePoll(() => (id ? admin.get(`/events/${id}/ai-report`) : Promise.resolve(null)), 600000, [id])
+  const [r, setR] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  async function make() {
+    setBusy(true)
+    setError(null)
+    try {
+      setR(await admin.post(`/events/${id}/ai-report`))
+    } catch (e) {
+      setError(e.message)
+    }
+    setBusy(false)
+  }
+  return (
+    <section className="stack">
+      <div className="row">
+        <h2 style={{ fontSize: 18 }}>AI 보고서</h2>
+        <button className="btn ghost small" disabled={busy || (s && !s.enabled)} onClick={make}>{busy ? 'AI가 쓰는 중이에요' : r ? '다시 쓰기' : '보고서 초안 받기'}</button>
+      </div>
+      <p className="small sub">Google Gemini가 이 화면의 집계만 읽고 요약, 잘된 점, 아쉬운 점, 다음 행사 제안을 써요. 숫자는 집계 그대로이고 해석은 참고용이에요.</p>
+      {s && !s.enabled && <p className="note warm">AI 연결이 꺼져 있어요(서버에 키가 없어요).</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {r?.text && <p className="aitext">{r.text}</p>}
+      {r?.text && <span className="small sub">AI가 쓴 초안{r.demo ? ', 시연 데이터 기준' : ''}. 보고 전에 담당자가 확인해 주세요.</span>}
+    </section>
+  )
+}

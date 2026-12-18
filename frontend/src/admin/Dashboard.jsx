@@ -1,22 +1,25 @@
 import { useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
 import { ask } from '../ask.js'
-import { admin, adminToken, usePoll } from '../api.js'
+import { admin, adminToken, citizen, usePoll } from '../api.js'
 import { useEvent } from '../event.jsx'
 import AdminLayout from './AdminLayout.jsx'
 import { clock } from '../citizen/parts.jsx'
 import { meters } from '../citizen/RouteMap.jsx'
-import { EndCheckCard, ExperimentCard, OpsCard, PreBookCard, SchedulePanel, SettlementCard } from './EventPanels.jsx'
+import { AiReportCard, EndCheckCard, ExperimentCard, OpsCard, PreBookCard, SchedulePanel, SettlementCard } from './EventPanels.jsx'
 
 const REPLY = { accept: '받음', decline: '쉼' }
 const END_SOURCE = { manual: '직접 표시', schedule: '예정 시각', scenario: '시연 시나리오' }
 
 // A1 행사 대시보드 (F-A01~F-A07, F-A13)
 export default function Dashboard() {
-  const { ev, setJoined } = useEvent()
+  const { ev: current } = useEvent()
   const full = Boolean(adminToken()) // 로그인 전에는 보기만(조작·내려받기 없음, 천천히 새로고침)
-  const id = ev?.eventId
-  // 등록 행사가 여럿이라 고른 행사에 시연 조작이 적용된다(손님 화면의 참가 행사와 같은 저장 공간)
+  // 행정 화면에서 고른 행사는 따로 기억한다: 손님 화면의 참가 행사로 새면 처음 연 손님 화면이 이미 참가 중으로 보인다
+  const [picked, setPicked] = useState(() => Number(sessionStorage.getItem('adminEventId')) || null)
+  const pick = (v) => { setPicked(v); sessionStorage.setItem('adminEventId', String(v)) }
+  const id = picked ?? current?.eventId
+  const [ev] = usePoll(() => (id ? citizen.get(`/events/current?eventId=${id}`) : Promise.resolve(null)), 60000, [id])
   const [eventList] = usePoll(() => admin.get('/events'), 30000)
   const [sum, error, setSum] = usePoll(() => (id ? admin.get(`/events/${id}/summary`) : Promise.resolve(null)), full ? 3000 : 10000, [id])
   const [stores] = usePoll(() => (id ? admin.get(`/events/${id}/stores`) : Promise.resolve([])), full ? 5000 : 15000, [id])
@@ -60,7 +63,7 @@ export default function Dashboard() {
         <div className="stack" style={{ '--gap': '6px' }}>
           {eventList?.length > 1 && (
             <select className="field" style={{ maxWidth: 360 }} aria-label="행사 고르기" value={id ?? ''}
-              onChange={(e) => { const x = eventList.find((v) => v.eventId === Number(e.target.value)); if (x) setJoined({ type: 'registered', eventId: x.eventId, name: x.name }) }}>
+              onChange={(e) => pick(Number(e.target.value))}>
               {eventList.map((v) => <option key={v.eventId} value={v.eventId}>{v.name}</option>)}
             </select>
           )}
@@ -181,6 +184,7 @@ export default function Dashboard() {
           <PreBookCard id={id} />
         </div>
         <div style={{ flex: '1 1 420px', minWidth: 0 }} className="stack">
+          <AiReportCard id={id} />
           <EndCheckCard id={id} />
           {full && <OpsCard />}
         </div>
