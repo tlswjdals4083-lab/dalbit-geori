@@ -127,7 +127,7 @@ function StoreDots({ stores }) {
   const nav = useNavigate()
   return stores.filter((s) => s.lat && s.lng).map((s) => {
     const on = picked === s.storeId
-    const go = s.status !== 'info' && s.status !== 'reserve'
+    const go = s.status !== 'info' // 목록과 같이: 행사 전(미리 예약) 가게도 상세에서 날짜 예약을 본다
     const open = () => (on && go ? nav(`/store/${s.storeId}`) : setPicked(s.storeId))
     return (
       <CircleMarker key={s.storeId} center={[s.lat, s.lng]} radius={on ? 8 : 5}
