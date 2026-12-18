@@ -44,13 +44,17 @@ public class DayBookApi {
     return LocalDate.now(EventService.SEOUL);
   }
 
-  /** 그날 고를 수 있는 시각. 오늘이면 지금부터 30분 뒤 시각만(새벽 0~4시는 전날 밤의 연장이라 오늘 저녁만 남는다) */
+  /**
+   * 그날 고를 수 있는 시각. 오늘이면 지금부터 30분 뒤 시각만.
+   * 새벽 0~4시는 아직 전날 밤 영업이라, 오늘 날짜의 저녁 시각은 모두 앞으로 올 시각이다.
+   */
   static List<Integer> slots(Store s, LocalDate date, LocalDate today, LocalTime now) {
     int from = s.preBookFrom == null ? DEFAULT_FROM : s.preBookFrom;
     int until = PreBookApi.until(s);
-    int nowMin = now.getHour() * 60 + now.getMinute() + (now.getHour() < 5 ? 24 * 60 : 0);
+    boolean past = date.equals(today) && now.getHour() >= 5;
+    int nowMin = now.getHour() * 60 + now.getMinute();
     List<Integer> out = new ArrayList<>();
-    for (int t = from; t <= until; t += STEP) if (!date.equals(today) || t > nowMin + 30) out.add(t);
+    for (int t = from; t <= until; t += STEP) if (!past || t > nowMin + 30) out.add(t);
     return out;
   }
 

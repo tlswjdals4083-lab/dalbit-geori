@@ -527,7 +527,7 @@ public class MerchantApi {
     SettlementService.Line bill = settlement.line(e, s);
     m.put("visitedTeams", bill.visits());
     m.put("settlement", Map.of("visits", bill.visits(), "fee", bill.fee(), "charged", bill.charged(),
-        "perkTeams", bill.perkTeams(), "perkRefund", bill.perkRefund()));
+        "perkTeams", bill.perkTeams()));
     m.put("pushCount", pushSubs.findByStoreId(s.id).size());
     m.put("sim", CitizenApi.status(e));
     return m;

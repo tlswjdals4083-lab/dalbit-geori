@@ -49,7 +49,7 @@ export function WaitTipLine({ t, big }) {
   )
 }
 
-/** 분산 혜택(행사장 앞이 붐빌 때 1~2정거장 가게에서 더 주는 혜택, 자치구 예산) */
+/** 분산 혜택(행사장 앞이 붐빌 때 1~2정거장 가게에서 더 주는 혜택, 상인이 빈 테이블로 냄) */
 export function PerkLine({ text }) {
   if (!text) return null
   return <span className="perkline"><b>분산 혜택</b><span>{text}</span></span>

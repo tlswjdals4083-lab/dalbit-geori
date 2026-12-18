@@ -500,7 +500,6 @@ function Live({ api, onChangeReply, onSetup, onBookings }) {
           <p className="small sub" style={{ marginTop: 12 }}>
             이번 행사 방문 확인 {live.settlement.visits}팀, 수수료 {live.settlement.charged.toLocaleString('ko-KR')}원
             {live.settlement.charged < live.settlement.fee ? `(첫 행사라 무료, 정상 요금 ${live.settlement.fee.toLocaleString('ko-KR')}원)` : ''}
-            {live.settlement.perkTeams > 0 ? `. 분산 혜택 ${live.settlement.perkTeams}팀은 자치구가 보전해요` : ''}
           </p>
         )}
         <FeePromise compact />

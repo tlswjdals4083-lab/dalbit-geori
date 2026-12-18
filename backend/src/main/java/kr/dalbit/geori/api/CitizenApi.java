@@ -624,6 +624,7 @@ public class CitizenApi {
     m.put("group", groupOf(s.category));
     m.put("ended", e.endedAt != null);
     m.put("upcoming", upcoming);
+    m.put("bookOpen", PreBookApi.teams(s) > 0);
     m.put("goodPrice", s.goodPrice);
     m.put("moonMarket", Util.moonMarket(s.lat, s.lng, s.keywords));
     m.put("preHoldLeft", e.endedAt == null ? Math.max(0, SeatService.preHoldMax(d) - seats.activePreHolds(e, s.id, now)) : 0);

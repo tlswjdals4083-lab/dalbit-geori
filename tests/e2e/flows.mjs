@@ -80,14 +80,14 @@ step('사장님이 정한 미리 예약 시간대 밖은 손님이 고를 수 �
   assert.ok(cal.open && cal.days.length === 14)
   const free = cal.days.find((d, i) => i > 0 && d.left > 0 && d.slots.length)
   assert.ok(free, '예약할 날이 있어야 함')
-  await g1('PUT', `/stores/${pocha.storeId}/daybook`, { date: free.date, bookAt: free.slots[0], partySize: 3 })
+  const made = await g1('PUT', `/stores/${pocha.storeId}/daybook`, { date: free.date, bookAt: free.slots[0], partySize: 3 })
   assert.equal((await g1('GET', `/stores/${pocha.storeId}/daybook`)).days.find((d) => d.date === free.date).left, free.left - 1)
   assert.equal((await g1('GET', '/daybook/me')).length, 1)
   assert.equal((await fails(() => g1('PUT', `/stores/${pocha.storeId}/daybook`, { date: free.date, bookAt: '03:00', partySize: 2 })))?.body?.code, 'BAD_BOOK_TIME')
-  const mine = await pm0('GET', '/merchant/daybook')
+  const mine = (await pm0('GET', '/merchant/daybook')).filter((b) => b.bookingId === made.bookingId)
   assert.equal(mine.length, 1)
   assert.equal(mine[0].partySize, 3)
-  await pm0('DELETE', `/merchant/daybook/${mine[0].bookingId}`)
+  await pm0('DELETE', `/merchant/daybook/${made.bookingId}`)
   assert.ok((await g1('GET', '/daybook/me'))[0].cancelled)
   // 다가오는 행사의 가게 상세도 열린다(응답 전이라도)
   assert.ok((await g1('GET', `/events/${up}/stores/${pocha.storeId}`)).upcoming)
@@ -209,20 +209,31 @@ if (process.env.ADMIN_ID && process.env.ADMIN_PW) {
   await pm('PUT', '/merchant/store', { preBookTeams: 3 })
   step('행사 전 미리 예약: 바로 확정, 한도·동시 예약, 바꾸기·취소, 사장님 취소')
 
-  // 6. 로그인 없이 둘러보기: 집계는 보이고, 사업자 정보·바꾸는 일·내려받기는 막힌다
+  // 6. 시연판은 로그인 없이 모든 행정 기능을 쓴다(심사에서 가게 등록→승인을 해 보게). 잘못된 토큰은 여전히 막는다
   const look = client({})
   assert.ok((await look('GET', `/admin/events/${eid}/summary`)).kpis.length > 0)
   await look('GET', `/admin/events/${up.eventId}/prebook`)
   const shops = await look('GET', '/admin/stores')
   assert.ok(shops.length > 0)
-  for (const s of shops) for (const k of ['bizRegNo', 'ownerName', 'openDate', 'address', 'licenseMessage', 'linkLastUsedAt']) assert.ok(!(k in s), `둘러보기에 ${k}가 나가면 안 됨`)
-  assert.ok('bizRegNo' in (await ad('GET', '/admin/stores'))[0])
-  for (const [m2, p2, b2] of [['POST', `/admin/events/${eid}/end`, {}], ['POST', `/admin/stores/${P.storeId}/merchant-link`, { reason: 'x' }],
-    ['PATCH', `/admin/stores/${P.storeId}`, { benefitHidden: true, reason: 'x' }], ['PUT', `/admin/events/${eid}/perk-test`, { on: true }],
-    ['POST', `/admin/events/${eid}/simulation`, { action: 'reset' }], ['GET', '/admin/action-logs'], ['GET', '/admin/ops'], ['GET', `/admin/events/${eid}/settlement.csv`], ['GET', `/admin/events/${eid}/report.csv`]])
-    assert.equal((await fails(() => look(m2, p2, b2)))?.status, 401, `${m2} ${p2}는 로그인이 필요`)
+  assert.ok('bizRegNo' in shops[0], '승인하려면 사업자 정보가 보여야 함')
+  await look('GET', '/admin/action-logs')
+  await look('GET', '/admin/ops')
+  await look('PATCH', `/admin/stores/${P.storeId}`, { benefitHidden: false, reason: '시연 확인' })
+  assert.ok((await look('GET', '/admin/action-logs')).some((l) => l.adminName === '시연(로그인 없음)'), '작업 기록에 시연으로 남아야 함')
+  const bill2 = await look('GET', `/admin/events/${eid}/settlement`)
+  assert.equal(bill2.districtPerTeam, 2000)
+  assert.equal(bill2.total.districtFee ?? 0, (bill2.total.visits ?? 0) * 2000)
   assert.equal((await fails(() => client({ Authorization: 'Bearer x' })('GET', '/admin/stores')))?.status, 401)
-  step('로그인 없이 둘러보기: 집계만 보이고 사업자 정보와 변경은 막힘')
+  // 구청이 리뷰를 이유와 함께 지운다
+  const revStore = shops.find((s) => s.verifyStatus === 'verified')
+  const revs = await look('GET', `/admin/stores/${revStore.storeId}/reviews`)
+  if (revs.length) {
+    assert.equal((await fails(() => look('DELETE', `/admin/reviews/${revs[0].reviewId}`)))?.body?.code, 'REASON_REQUIRED')
+    await look('DELETE', `/admin/reviews/${revs[0].reviewId}?reason=${encodeURIComponent('시험 글')}`)
+    assert.equal((await look('GET', `/admin/stores/${revStore.storeId}/reviews`)).length, revs.length - 1)
+    assert.ok((await look('GET', '/admin/action-logs')).some((l) => l.action === 'review_deleted'))
+  }
+  step('로그인 없이 모든 행정 기능, 작업 기록은 시연으로, 자치구 성과 계약 1팀 2,000원')
 } else {
   console.log('- 행정 확인은 ADMIN_ID, ADMIN_PW가 없어 건너뜀')
 }

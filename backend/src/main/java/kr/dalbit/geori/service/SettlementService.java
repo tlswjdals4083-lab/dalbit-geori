@@ -7,16 +7,16 @@ import org.springframework.stereotype.Service;
 
 /**
  * 정산(기획안 4-1, 4-7). 상인 수수료는 QR로 방문이 확인된 손님 1팀당 1,000원, 손님이 안 오면 0원.
- * 분산 혜택은 방문이 확인된 건만 가게별로 모아 자치구에 청구하고 자치구가 다음 달에 보전한다(1팀 평균 3,000원 가정).
+ * 자치구는 성과 계약(가정)으로 방문이 확인된 1팀당 2,000원을 낸다(1년 상한 2,000만 원). 분산 혜택(할인·서비스)은 상인이 빈 테이블로 내는 것이라 따로 보전하지 않는다.
  * 받는 방법: 행사가 끝난 달의 말일에 가게별 청구서(방문 건수·금액)를 보내고 다음 달 10일까지 계좌이체. 가게마다 손님이 처음 다녀간 행사는 무료.
  */
 @Service
 public class SettlementService {
   public static final int FEE_PER_TEAM = 1000;
-  /** 분산 혜택 1팀 평균 보전액(기획안 4-7 가정) */
-  public static final int PERK_PER_TEAM = 3000;
+  /** 자치구 성과 계약: 방문이 확인된 1팀당(가정) */
+  public static final int DISTRICT_PER_TEAM = 2000;
   public static final String HOW_TO_PAY = "행사가 끝난 달 말일에 가게별 청구서(방문 건수·금액)를 보내고 다음 달 10일까지 계좌이체로 받아요. "
-      + "분산 혜택 보전액은 같은 날 방문 확인 기록과 함께 자치구에 청구해요";
+      + "자치구 성과 계약 금액은 같은 날 방문 확인 기록과 함께 자치구에 청구해요";
 
   private final HoldRepo holds;
   private final StoreRepo stores;
@@ -30,7 +30,8 @@ public class SettlementService {
     this.events = events;
   }
 
-  public record Line(Long storeId, String store, long visits, int fee, int charged, long perkTeams, int perkRefund) {}
+  /** perkTeams: 분산 혜택을 받고 온 팀(상인이 낸 혜택, 효과 확인용). districtFee: 자치구 성과 계약 금액 */
+  public record Line(Long storeId, String store, long visits, int fee, int charged, long perkTeams, int districtFee) {}
 
   /** 가게 한 곳의 한 행사 정산 */
   public Line line(Event e, Store s) {
@@ -59,7 +60,7 @@ public class SettlementService {
     long visits = visited.size() + booked;
     long perks = visited.stream().filter(h -> h.perk != null).count();
     int fee = (int) visits * FEE_PER_TEAM;
-    return new Line(s.id, s.name, visits, fee, free ? 0 : fee, perks, (int) perks * PERK_PER_TEAM);
+    return new Line(s.id, s.name, visits, fee, free ? 0 : fee, perks, (int) visits * DISTRICT_PER_TEAM);
   }
 
   /** 행사 전체: 방문이 확인된 가게만 */

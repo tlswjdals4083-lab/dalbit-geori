@@ -98,7 +98,7 @@ export function ExperimentCard({ id, st, onSaved }) {
   )
 }
 
-/** 정산: 가게별 방문 확인 팀과 수수료, 자치구에 청구할 분산 혜택 보전액 */
+/** 정산: 가게별 방문 확인 팀과 수수료, 자치구 성과 계약 금액 */
 export function SettlementCard({ id }) {
   const [s, error] = usePoll(() => (id ? admin.get(`/events/${id}/settlement`) : Promise.resolve(null)), 10000, [id])
   async function download() {
@@ -113,25 +113,25 @@ export function SettlementCard({ id }) {
     <section className="stack">
       <div className="row"><h2 style={{ fontSize: 18 }}>정산</h2>{adminToken() && <button className="btn ghost small" onClick={download}>정산표 받기</button>}</div>
       <p className="small sub">
-        방문 확인 1팀당 {won(s?.feePerTeam)}, 가게마다 손님이 처음 다녀간 행사는 무료예요. 분산 혜택은 1팀 평균 {won(s?.perkPerTeam)}을 자치구에 청구해요.
+        방문 확인 1팀당 {won(s?.feePerTeam)}, 가게마다 손님이 처음 다녀간 행사는 무료예요. 자치구는 방문 확인 1팀당 {won(s?.districtPerTeam)}을 내요(성과 계약, 가정). 분산 혜택은 상인이 빈 테이블로 내는 할인이라 따로 보전하지 않아요.
         {error ? ` ${error.message}` : ''}
       </p>
       <div className="tablewrap"><table>
-        <thead><tr><th>가게</th><th className="num">방문 확인</th><th className="num">수수료</th><th className="num">청구액</th><th className="num">혜택 보전</th></tr></thead>
+        <thead><tr><th>가게</th><th className="num">방문 확인</th><th className="num">수수료</th><th className="num">청구액</th><th className="num">자치구 성과 계약</th></tr></thead>
         <tbody>
           {s?.lines.length === 0 && <tr><td colSpan={5} className="sub">아직 방문이 확인된 가게가 없어요</td></tr>}
           {s?.lines.map((l) => (
             <tr key={l.storeId}><td style={{ fontWeight: 700 }}>{l.store}</td><td className="num">{l.visits}팀</td><td className="num">{won(l.fee)}</td>
-              <td className="num">{won(l.charged)}</td><td className="num">{won(l.perkRefund)}</td></tr>
+              <td className="num">{won(l.charged)}</td><td className="num">{won(l.districtFee)}</td></tr>
           ))}
           {s?.lines.length > 0 && (
             <tr><td style={{ fontWeight: 700 }}>합계</td><td className="num">{s.total.visits}팀</td><td className="num">{won(s.total.fee)}</td>
-              <td className="num">{won(s.total.charged)}</td><td className="num">{won(s.total.perkRefund)}</td></tr>
+              <td className="num">{won(s.total.charged)}</td><td className="num">{won(s.total.districtFee)}</td></tr>
           )}
         </tbody>
       </table></div>
       {s?.lines.length > 0 && (
-        <p className="small"><b>자치구 성과 계약(가정)</b> 방문 확인 {s.total.visits}팀 × 2,000원 = {won(s.total.visits * 2000)}. 효과가 확인된 만큼만 내고, 자치구마다 1년에 2,000만 원까지예요.</p>
+        <p className="small"><b>자치구 성과 계약(가정)</b> 방문 확인 {s.total.visits}팀 × {won(s.districtPerTeam)} = {won(s.total.districtFee)}. 효과가 확인된 만큼만 내고, 자치구마다 1년에 2,000만 원까지예요.</p>
       )}
       {s?.ticketClicks > 0 && (
         <p className="small"><b>예매 연결</b> 앱에서 이 행사 예매 페이지로 {s.ticketClicks}번 넘어갔어요. 구단·예매처에 보여 줄 송객 실적이에요(누가 눌렀는지는 남기지 않아요).</p>

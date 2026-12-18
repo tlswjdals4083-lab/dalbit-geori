@@ -80,6 +80,8 @@ public class AdminApi {
    */
   /** 행정 로그인 확인. public: 다른 컨트롤러(PreBookApi)가 프록시를 거쳐 불러도 진짜 빈에서 돌게 */
   public String auth(String header) {
+    // 시연판(app.demo-links): 심사에서 가게 등록→승인까지 해 볼 수 있게 로그인 없이 모든 기능을 연다. 실제 운영 전에 로그인을 다시 넣는다
+    if (demoLinks && (header == null || header.isBlank())) return DEMO_ADMIN;
     String token = header != null && header.startsWith("Bearer ") ? header.substring(7) : "";
     String[] p = token.split("\\.", 3);
     ApiException denied = new ApiException(HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED", "다시 로그인해 주세요");
@@ -94,13 +96,13 @@ public class AdminApi {
     return a.name;
   }
 
-  /** 시연용 링크를 연 동안(app.demo-links)에는 로그인 없이 집계를 볼 수 있다. 바꾸는 일과 사업자 정보는 늘 로그인이 필요하다 */
+  /** 시연용 링크를 연 동안(app.demo-links)에는 로그인 없이 모든 행정 기능을 쓴다. 작업 기록에는 이 이름으로 남는다 */
+  static final String DEMO_ADMIN = "시연(로그인 없음)";
   @org.springframework.beans.factory.annotation.Value("${app.demo-links:true}")
   boolean demoLinks;
 
-  /** 조회용 확인: 로그인했으면 true, 로그인 없이 둘러보는 중이면 false. 잘못된 토큰은 막는다 */
+  /** 조회용 확인: 전체 정보를 보여 줄지. 시연판은 로그인 없이도 true, 잘못된 토큰은 막는다 */
   public boolean view(String header) {
-    if (demoLinks && (header == null || header.isBlank())) return false;
     auth(header);
     return true;
   }
@@ -390,7 +392,7 @@ public class AdminApi {
     return b == 0 ? null : (int) Math.round(a * 100.0 / b);
   }
 
-  /** 정산: 가게별 방문 확인 팀, 수수료(1팀 1,000원, 가게마다 첫 행사 무료), 자치구에 청구할 분산 혜택 보전액. */
+  /** 정산: 가게별 방문 확인 팀, 수수료(1팀 1,000원, 가게마다 첫 행사 무료), 자치구 성과 계약 금액(1팀 2,000원). */
   @GetMapping("/events/{eventId}/settlement")
   public Map<String, Object> settlement(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
     view(auth);
@@ -399,8 +401,8 @@ public class AdminApi {
     Map<String, Object> total = Map.of("visits", lines.stream().mapToLong(SettlementService.Line::visits).sum(),
         "fee", lines.stream().mapToInt(SettlementService.Line::fee).sum(),
         "charged", lines.stream().mapToInt(SettlementService.Line::charged).sum(),
-        "perkRefund", lines.stream().mapToInt(SettlementService.Line::perkRefund).sum());
-    return Map.of("feePerTeam", SettlementService.FEE_PER_TEAM, "perkPerTeam", SettlementService.PERK_PER_TEAM,
+        "districtFee", lines.stream().mapToInt(SettlementService.Line::districtFee).sum());
+    return Map.of("feePerTeam", SettlementService.FEE_PER_TEAM, "districtPerTeam", SettlementService.DISTRICT_PER_TEAM,
         "lines", lines, "total", total, "howToPay", SettlementService.HOW_TO_PAY, "ticketClicks", e.ticketClicks == null ? 0 : e.ticketClicks);
   }
 
@@ -408,10 +410,10 @@ public class AdminApi {
   public ResponseEntity<String> settlementCsv(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
     auth(auth);
     Event e = events.get(eventId);
-    StringBuilder sb = new StringBuilder("﻿가게,방문 확인(팀),수수료(원),청구액(원),분산 혜택(팀),혜택 보전액(원)\n");
+    StringBuilder sb = new StringBuilder("﻿가게,방문 확인(팀),수수료(원),청구액(원),분산 혜택 받고 온 팀,자치구 성과 계약(원)\n");
     for (SettlementService.Line l : settlement.event(e))
       sb.append(l.store()).append(',').append(l.visits()).append(',').append(l.fee()).append(',').append(l.charged()).append(',')
-          .append(l.perkTeams()).append(',').append(l.perkRefund()).append('\n');
+          .append(l.perkTeams()).append(',').append(l.districtFee()).append('\n');
     sb.append("\n가게마다 손님이 처음 다녀간 행사는 수수료가 무료예요\n");
     return ResponseEntity.ok()
         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"dalbit-settlement-" + eventId + ".csv\"")

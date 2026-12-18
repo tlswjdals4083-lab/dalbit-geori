@@ -80,4 +80,17 @@ class MerchantApiTest {
     assertTrue(MerchantApi.PHOTO_URL.matcher("/api/v1/photos/12").matches());
     assertFalse(MerchantApi.PHOTO_URL.matcher("https://evil.example/a.jpg").matches());
   }
+
+  @Test
+  void dayBookSlotsAfterMidnightKeepTonight() {
+    var s = new kr.dalbit.geori.domain.Store();
+    s.lastOrderMin = 23 * 60 + 30; // 받는 시각은 18:00~23:00
+    var today = java.time.LocalDate.of(2026, 12, 19);
+    // 새벽 1시 반: 아직 전날 밤이라 오늘 저녁 시각이 모두 남는다
+    assertEquals(11, DayBookApi.slots(s, today, today, java.time.LocalTime.of(1, 30)).size());
+    // 저녁 8시: 8시 반 넘는 시각만
+    assertEquals(21 * 60, (int) DayBookApi.slots(s, today, today, java.time.LocalTime.of(20, 0)).get(0));
+    // 내일은 시각과 상관없이 전부
+    assertEquals(11, DayBookApi.slots(s, today.plusDays(1), today, java.time.LocalTime.of(22, 0)).size());
+  }
 }

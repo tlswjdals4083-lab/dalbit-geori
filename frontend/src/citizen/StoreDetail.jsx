@@ -47,7 +47,8 @@ export default function StoreDetail() {
   const shown = tab ?? (s.upcoming ? 'book' : 'wait')
 
   let cta
-  if (s.upcoming) cta = <button className="btn" onClick={() => setTab('book')}>날짜 골라 예약하기</button>
+  if (s.upcoming && !s.bookOpen) cta = <button className="btn" disabled>앱 예약은 안 받아요, 행사 날 자리 맡기</button>
+  else if (s.upcoming) cta = <button className="btn" onClick={() => { setTab('book'); document.querySelector('.tabs')?.scrollIntoView({ behavior: 'smooth' }) }}>날짜 골라 예약하기</button>
   else if (!s.open) cta = <button className="btn" disabled>오늘은 손님을 받지 않아요</button>
   else if (full) cta = <button className="btn" disabled={!s.queueOpen} onClick={() => act('queue')}>{s.queueOpen ? '웨이팅 하기' : '대기를 받지 않아요'}</button>
   else if (pre && s.preHoldLeft <= 0) cta = <button className="btn" disabled>미리 맡기 마감, 끝나고 맡기</button>
@@ -82,7 +83,7 @@ export default function StoreDetail() {
             <div className="dealcard">
               <span className="dealcard-icon"><IconGift size={24} /></span>
               <span className="stack" style={{ '--gap': '2px' }}>
-                <span className="small" style={{ fontWeight: 700 }}>오늘 행사 손님만</span>
+                <span className="small" style={{ fontWeight: 700 }}>{s.upcoming ? '행사 날 행사 손님만' : '오늘 행사 손님만'}</span>
                 <b style={{ fontSize: 17 }}>{s.benefit}</b>
                 <span className="small" style={{ opacity: 0.8 }}>계산할 때 앱 화면을 보여 주세요</span>
               </span>

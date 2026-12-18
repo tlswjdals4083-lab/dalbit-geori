@@ -20,20 +20,18 @@ async function dashboard(name) {
 }
 
 try {
-  // 로그인 없이 둘러보기: 집계는 보이고 조작 버튼은 없다
-  await page.goto(APP + '/admin')
-  await page.getByText('둘러보기예요').waitFor()
+  // 시연판은 로그인 없이 모든 기능: 안내가 보이고 조작 버튼도 있다. 예전 로그인 주소는 행정 화면으로 보낸다
+  await page.goto(APP + '/admin/login')
+  await page.waitForURL(/\/admin$/)
+  await page.getByText('로그인 없이 모든 기능을 쓸 수 있어요').waitFor()
+  await page.getByText('담당자 로그인 기능을 넣을 예정').waitFor()
   await page.locator('.kpis b').first().waitFor()
-  assert.equal(await page.getByRole('button', { name: /행사 끝남|보고서 받기|시간 저장|정산표 받기/ }).count(), 0)
+  assert.ok(await page.getByRole('button', { name: /정산표 받기/ }).count() > 0, '조작 버튼이 보여야 함')
   await page.goto(APP + '/admin/stores')
   await page.getByRole('heading', { name: /참여 가게 \d+곳/ }).waitFor()
-  assert.equal(await page.getByRole('button', { name: /승인|새 링크|문구 숨기기/ }).count(), 0)
-  console.log('✓ 로그인 없이 둘러보기')
-
-  await page.goto(APP + '/admin/login')
-  await page.getByLabel('아이디').fill(process.env.ADMIN_ID)
-  await page.getByLabel('비밀번호').fill(process.env.ADMIN_PW)
-  await page.getByRole('button', { name: '로그인' }).click()
+  assert.ok(await page.getByRole('button', { name: /새 링크|문구 숨기기|승인/ }).count() > 0, '가게 관리 버튼이 보여야 함')
+  console.log('✓ 로그인 없이 모든 행정 기능')
+  await page.goto(APP + '/admin')
   const select = page.getByLabel('행사 고르기')
   const names = await select.locator('option').first().waitFor({ state: 'attached' }).then(() => select.locator('option').allTextContents())
   assert.ok(names.length >= 2, '시연 행사가 2개 이상 필요')

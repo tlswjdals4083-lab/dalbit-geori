@@ -99,7 +99,7 @@ export default function Mine() {
         {empty && books.length === 0 && dayBooks.length === 0 && (
           <>
             <span className="cat-icon" style={{ background: 'var(--wash)', color: 'var(--sub)' }}><IconSeat size={30} /></span>
-            <b style={{ fontSize: 18 }}>맡아 둔 자리가 없어요</b>
+            <b style={{ fontSize: 18 }}>맡아 둔 자리나 예약이 없어요</b>
             <Link to="/home" className="btn small" style={{ width: 'auto' }}>가게 둘러보기</Link>
           </>
         )}

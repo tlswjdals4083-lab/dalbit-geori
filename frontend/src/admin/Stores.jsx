@@ -16,6 +16,7 @@ const ACTION = {
   sim_resumed: '시연 이어서 재생',
   sim_reset: '시연 처음으로 되돌림',
   store_verified: '가게 인증 승인',
+  review_deleted: '리뷰 지움',
   store_rejected: '가게 인증 반려',
 }
 
@@ -70,6 +71,7 @@ export default function Stores() {
   const [logs, , setLogs] = usePoll(() => (full ? admin.get('/action-logs') : Promise.resolve(null)), 15000)
   const [cands] = usePoll(() => admin.get('/good-price-candidates?dong=' + encodeURIComponent('여의도동')), 60000)
   const [issued, setIssued] = useState(null)
+  const [revs, setRevs] = useState(null) // 리뷰를 펼친 가게: { store, list }
   const [msg, setMsg] = useState(null)
 
   async function refresh() {
@@ -106,6 +108,14 @@ export default function Stores() {
     const reason = await askText(`[${s.name}] 반려 이유 (사장님 화면에 보여요)`)
     if (reason === null) return
     return admin.patch(`/stores/${s.storeId}`, { verify: 'rejected', reason })
+  })
+
+  const openReviews = (s) => run(async () => setRevs({ store: s, list: await admin.get(`/stores/${s.storeId}/reviews`) }))
+  const deleteReview = (r) => run(async () => {
+    const reason = await askText(`[${revs.store.name}] "${r.text}" 리뷰를 지우는 이유를 한 줄 적어 주세요. 지우면 되돌릴 수 없어요`)
+    if (reason === null) return
+    await admin.del(`/reviews/${r.reviewId}?reason=${encodeURIComponent(reason)}`)
+    setRevs({ store: revs.store, list: await admin.get(`/stores/${revs.store.storeId}/reviews`) })
   })
 
   const reissue = (s) => run(async () => {
@@ -197,13 +207,27 @@ export default function Stores() {
                     {full && <><td className="small">{ago(s.linkLastUsedAt)}</td>
                     <td className="num" style={{ whiteSpace: 'nowrap' }}>
                       <button className="mini" disabled={!s.benefitText} onClick={() => toggleBenefit(s)}>{s.benefitHidden ? '다시 보이기' : '문구 숨기기'}</button>{' '}
-                      <button className="mini soft" onClick={() => reissue(s)}>새 링크</button>
+                      <button className="mini soft" onClick={() => reissue(s)}>새 링크</button>{' '}
+                      <button className="mini soft" onClick={() => openReviews(s)}>리뷰</button>
                     </td></>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {revs && (
+            <section className="note stack" style={{ '--gap': '8px', marginTop: 14 }}>
+              <div className="row"><b>{revs.store.name} 리뷰 {revs.list.length}개</b><button className="mini soft" onClick={() => setRevs(null)}>닫기</button></div>
+              {revs.list.length === 0 && <span className="small sub">리뷰가 없어요</span>}
+              {revs.list.map((r) => (
+                <div key={r.reviewId} className="row divider" style={{ gap: 8, padding: '6px 0' }}>
+                  <span className="small">{'★'.repeat(r.rating)} {r.text}{r.demo ? ' (시연 예시)' : ''}</span>
+                  <button className="mini soft" onClick={() => deleteReview(r)}>지우기</button>
+                </div>
+              ))}
+              <p className="small sub" style={{ margin: 0 }}>욕설·광고·시험 글처럼 손님에게 보이면 안 되는 리뷰만 지워요. 지운 일은 작업 기록에 남아요.</p>
+            </section>
+          )}
           {full && <p className="small sub" style={{ marginTop: 10 }}>새 링크를 만들면 이전 링크는 바로 막히고, 새 주소는 한 번만 보여 줘요. 가게를 참여에서 빼려면 가게 이름을 눌러 비활성으로 바꿔요.</p>}
         </section>
         <aside style={{ flex: '1 1 300px', minWidth: 0 }} className="stack">

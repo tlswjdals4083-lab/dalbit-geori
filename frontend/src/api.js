@@ -75,12 +75,12 @@ export const merchant = (token) => {
   }
 }
 
+// 시연판은 행정 화면 로그인이 없다: 모든 기능을 연 상태로 보고, 서버에는 토큰을 보내지 않는다(실제 운영 전에 로그인을 다시 넣을 예정)
 export function adminToken() {
-  try { return sessionStorage.getItem('adminToken') } catch { return null }
+  return 'demo'
 }
 
-// 로그인 전이면 헤더를 안 보낸다: 서버가 보기 전용(둘러보기)으로 답한다
-const adminHeaders = () => (adminToken() ? { Authorization: 'Bearer ' + adminToken() } : {})
+const adminHeaders = () => ({})
 
 export const admin = {
   login: async (loginId, password) => {
@@ -92,6 +92,7 @@ export const admin = {
   post: (p, b = {}) => request('POST', '/admin' + p, b, adminHeaders()),
   patch: (p, b = {}) => request('PATCH', '/admin' + p, b, adminHeaders()),
   put: (p, b = {}) => request('PUT', '/admin' + p, b, adminHeaders()),
+  del: (p) => request('DELETE', '/admin' + p, undefined, adminHeaders()),
   csv: async (p) => {
     const res = await fetch('/api/v1/admin' + p, { headers: adminHeaders() })
     return res.blob()

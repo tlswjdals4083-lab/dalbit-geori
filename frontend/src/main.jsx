@@ -19,7 +19,6 @@ import QueuePage from './citizen/QueuePage.jsx'
 // 사장님·행정 화면은 손님 휴대폰이 처음에 받지 않게 따로 나눠 필요할 때 받는다
 const Merchant = lazy(() => import('./merchant/Merchant.jsx'))
 const Owner = lazy(() => import('./merchant/Owner.jsx'))
-const AdminLogin = lazy(() => import('./admin/AdminLogin.jsx'))
 const Dashboard = lazy(() => import('./admin/Dashboard.jsx'))
 const Sites = lazy(() => import('./admin/Sites.jsx'))
 const Stores = lazy(() => import('./admin/Stores.jsx'))
@@ -74,7 +73,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/queue" element={<QueuePage />} />
           <Route path="/m/:token" element={<Merchant />} />
           <Route path="/owner" element={<Owner />} />
-          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/admin/login" element={<Navigate to="/admin" replace />} />
           <Route path="/admin" element={<Dashboard />} />
           <Route path="/admin/sites" element={<Sites />} />
           <Route path="/admin/stores" element={<Stores />} />
