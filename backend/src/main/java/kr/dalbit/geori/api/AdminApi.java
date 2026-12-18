@@ -570,7 +570,13 @@ public class AdminApi {
     String who = auth(auth);
     String why = reason(req.reason());
     Store s = stores.findById(storeId).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "가게를 찾을 수 없어요"));
-    for (MerchantLink old : links.findByStoreIdAndRevokedAtIsNull(s.id)) old.revokedAt = Instant.now();
+    // 시연판: 모두가 같이 쓰는 시연·시험 링크(demo-store-{id}, test-01~05)는 막지 않는다
+    java.util.Set<String> shared = new java.util.HashSet<>();
+    if (demoLinks) {
+      shared.add(Util.sha256("demo-store-" + s.id));
+      for (String c : kr.dalbit.geori.service.TestStoreSeeder.CODES) shared.add(Util.sha256(c));
+    }
+    for (MerchantLink old : links.findByStoreIdAndRevokedAtIsNull(s.id)) if (!shared.contains(old.tokenHash)) old.revokedAt = Instant.now();
     String token = Util.randomToken();
     MerchantLink l = new MerchantLink();
     l.storeId = s.id;

@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(name = "app.seed-demo", havingValue = "true", matchIfMissing = true)
 public class TestStoreSeeder {
   private static final Logger log = LoggerFactory.getLogger(TestStoreSeeder.class);
-  static final String[] CODES = {"test-01", "test-02", "test-03", "test-04", "test-05"};
+  public static final String[] CODES = {"test-01", "test-02", "test-03", "test-04", "test-05"};
 
   private final EventRepo events;
   private final StationRepo stations;
