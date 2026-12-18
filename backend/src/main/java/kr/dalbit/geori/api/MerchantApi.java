@@ -34,10 +34,12 @@ public class MerchantApi {
   private final PushSubRepo pushSubs;
   private final SettlementService settlement;
   private final AreaService area;
+  private final BookingRepo bookings;
 
   public MerchantApi(EventService events, SeatService seats, ConsentService consents, MerchantLinkRepo links,
       StoreRepo stores, StoreDayRepo days, HoldRepo holds, QueueRepo queue, SeoulDataService seoul,
-      StationRepo stations, MenuRepo menus, PhotoRepo photos, PushSubRepo pushSubs, SettlementService settlement, AreaService area) {
+      StationRepo stations, MenuRepo menus, PhotoRepo photos, PushSubRepo pushSubs, SettlementService settlement, AreaService area, BookingRepo bookings) {
+    this.bookings = bookings;
     this.area = area;
     this.pushSubs = pushSubs;
     this.settlement = settlement;
@@ -107,6 +109,8 @@ public class MerchantApi {
     m.put("photoUrls", photoList(s));
     m.put("keywords", keywordList(s));
     m.put("preBookTeams", PreBookApi.teams(s));
+    m.put("preBookFrom", s.preBookFrom == null ? null : Util.hhmm(s.preBookFrom));
+    m.put("preBookUntil", s.preBookUntil == null ? null : Util.hhmm(s.preBookUntil));
     m.put("menus", menus.findByStoreIdOrderBySortOrderAsc(s.id).stream().map(x -> {
       Map<String, Object> mm = new LinkedHashMap<>();
       mm.put("name", x.name);
@@ -284,7 +288,7 @@ public class MerchantApi {
 
   public record SetupReq(Integer tableCount, String benefitText, String lastOrder, String intro, String category, Integer avgPrice,
       String exitName, List<String> photoUrls, Double lat, Double lng, String address, List<String> keywords,
-      Integer preBookTeams) {}
+      Integer preBookTeams, String preBookFrom, String preBookUntil) {}
 
   /** 처음 설정 (F-M01, M1 화면). */
   @PutMapping("/store")
@@ -330,6 +334,13 @@ public class MerchantApi {
       if (req.preBookTeams() < 0 || req.preBookTeams() > 60) throw ApiException.bad("BAD_PREBOOK", "미리 예약은 0~60팀까지예요");
       s.preBookTeams = req.preBookTeams();
     }
+    // 받는 시간대: 빈 문자열이면 정하지 않음(행사 끝난 뒤부터 라스트오더 30분 전까지)
+    if (req.preBookFrom() != null) s.preBookFrom = req.preBookFrom().isBlank() ? null : parseHhmm(req.preBookFrom());
+    if (req.preBookUntil() != null) s.preBookUntil = req.preBookUntil().isBlank() ? null : parseHhmm(req.preBookUntil());
+    if (s.preBookFrom != null && s.preBookUntil != null && s.preBookFrom >= s.preBookUntil)
+      throw ApiException.bad("BAD_PREBOOK_TIME", "미리 예약 받는 시간은 시작이 끝보다 빨라야 해요");
+    if (s.preBookFrom != null && s.preBookFrom > s.lastOrderMin - 30)
+      throw ApiException.bad("BAD_PREBOOK_TIME", "미리 예약은 라스트오더 30분 전(" + Util.hhmm(s.lastOrderMin - 30) + ")까지 받을 수 있어요");
     if (req.lat() != null && req.lng() != null) setLocation(s, req.lat(), req.lng());
     if (req.address() != null && !req.address().isBlank()) {
       if (req.address().length() > 200) throw ApiException.bad("BAD_ADDRESS", "주소가 너무 길어요");
@@ -462,6 +473,7 @@ public class MerchantApi {
     for (Hold h : holds.findTop10ByEventIdAndStoreIdAndStatusInOrderByIdDesc(e.id, s.id, List.of("held", "visited"))) {
       boolean coming = "held".equals(h.status);
       if (coming && !h.expiresAt.isAfter(now)) continue; // 막 시간이 지난 자리(곧 풀림)
+      if (h.leftAt != null) continue; // 이미 나간 손님
       String state, sub;
       if (!coming) {
         state = "도착했어요";
@@ -476,7 +488,11 @@ public class MerchantApi {
         sub = EventService.hhmm(e, h.expiresAt) + "까지 자리 맡아 둠";
       }
       String who = h.partySize + "명" + (h.perk == null ? "" : ", 분산 혜택 " + h.perk);
-      guests.add(Map.of("who", who, "coming", coming, "state", state, "sub", sub));
+      guests.add(Map.of("id", "h" + h.id, "who", who, "coming", coming, "state", state, "sub", sub));
+    }
+    for (Booking b : bookings.findByEventIdAndStoreIdAndCancelledAtIsNull(e.id, s.id)) {
+      if (b.visitedAt == null || b.leftAt != null) continue;
+      guests.add(Map.of("id", "b" + b.id, "who", b.partySize + "명, 미리 예약", "coming", false, "state", "도착했어요", "sub", "예약 손님"));
     }
     List<Map<String, Object>> line = new ArrayList<>();
     // 자리가 나서 앱이 부르고 있는 손님(5분 안에 수락)도 사장님이 보이게 맨 위에
@@ -502,6 +518,7 @@ public class MerchantApi {
     m.put("waitingTeams", line.size());
     m.put("bookedTeams", seats.activeBookings(e, s.id, now)); // 미리 예약 손님 몫으로 비워 둔 테이블
     m.put("guests", guests);
+    m.put("stayMin", SeatService.STAY_MIN);
     m.put("queue", line);
     m.put("queueOpen", d.queueOpen);
     m.put("paused", paused);
@@ -549,6 +566,31 @@ public class MerchantApi {
     Store s = auth(token, false);
     if (req != null && req.endpoint() != null) pushSubs.findFirstByStoreIdAndEndpoint(s.id, req.endpoint()).ifPresent(pushSubs::delete);
     return Map.of("ok", true);
+  }
+
+  /** 손님이 나갔어요: 방문 확인으로 뺀 테이블을 다시 빈 테이블로. id는 h(자리 맡기)·b(미리 예약) + 번호 */
+  @PostMapping("/guests/{id}/left")
+  @Transactional
+  public Map<String, Object> guestLeft(@RequestHeader("X-Merchant-Token") String token, @PathVariable String id) {
+    Store s = auth(token, true);
+    Event e = storeEvent(s);
+    LocalDateTime now = EventService.now(e);
+    long n;
+    try { n = Long.parseLong(id.substring(1)); } catch (RuntimeException x) { throw ApiException.notFound("GUEST_NOT_FOUND", "손님을 찾을 수 없어요"); }
+    boolean freed = false;
+    StoreDay d = days.lock(e.id, s.id).orElseGet(() -> day(e, s)); // 가게 행을 먼저 잠가 두 번 눌러도 한 번만
+    if (id.startsWith("h")) {
+      Hold h = holds.findById(n).filter(x -> x.storeId.equals(s.id) && x.eventId.equals(e.id) && "visited".equals(x.status))
+          .orElseThrow(() -> ApiException.notFound("GUEST_NOT_FOUND", "손님을 찾을 수 없어요"));
+      freed = holds.markLeft(h.id, now) == 1;
+      h.leftAt = now; // 아래 live()가 같은 객체를 읽으니 화면에서도 바로 빠지게
+    } else if (id.startsWith("b")) {
+      Booking b = bookings.findById(n).filter(x -> x.storeId.equals(s.id) && x.eventId.equals(e.id) && x.visitedAt != null)
+          .orElseThrow(() -> ApiException.notFound("GUEST_NOT_FOUND", "손님을 찾을 수 없어요"));
+      if (b.leftAt == null) { b.leftAt = now; freed = true; bookings.save(b); }
+    } else throw ApiException.notFound("GUEST_NOT_FOUND", "손님을 찾을 수 없어요");
+    if (freed) seats.freeOne(d);
+    return live(token);
   }
 
   public record LiveReq(Boolean full, Integer tablesDelta, Boolean queueOpen) {}

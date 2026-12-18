@@ -27,4 +27,8 @@ public class Hold {
   public boolean lastTrainNotified;
   /** 자리를 맡을 때 약속한 분산 혜택(1~2정거장 가게, 없으면 null) */
   public String perk;
+  /** QR로 방문 확인한 시각(행사 시계) */
+  public LocalDateTime visitedAt;
+  /** 손님이 나가 테이블을 돌려준 시각. 사장님이 누르거나, 방문 뒤 오래 지나면 자동 */
+  public LocalDateTime leftAt;
 }

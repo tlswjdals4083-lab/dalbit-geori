@@ -53,9 +53,15 @@ public class PreBookApi {
     return (int) Math.ceil((end + travel + 5) / 10.0) * 10;
   }
 
-  /** 고를 수 있는 시각: 추천 시각부터 30분마다 네 번, 라스트오더 30분 전까지 */
-  static List<Integer> slots(int from, int lastOrderMin) {
-    return java.util.stream.IntStream.range(0, 4).map(i -> from + i * 30).filter(t -> t <= lastOrderMin - 30).boxed().toList();
+  /** 예약 받는 마지막 시각: 라스트오더 30분 전과 사장님이 정한 끝 시각 중 이른 것 */
+  static int until(Store s) {
+    return Math.min(s.lastOrderMin - 30, s.preBookUntil == null ? Integer.MAX_VALUE : s.preBookUntil);
+  }
+
+  /** 고를 수 있는 시각: 추천 시각(사장님이 정한 시작보다 이르면 시작 시각)부터 30분마다 네 번, 받는 시간대 안에서만 */
+  static List<Integer> slots(int rec, Store s) {
+    int from = s.preBookFrom == null ? rec : Math.max(rec, s.preBookFrom);
+    return java.util.stream.IntStream.range(0, 4).map(i -> from + i * 30).filter(t -> t <= until(s)).boxed().toList();
   }
 
   /** 이 가게가 행사마다 받는 미리 예약 팀 수(안 정했으면 0 = 안 받음) */
@@ -81,6 +87,8 @@ public class PreBookApi {
     int at = MerchantApi.parseHhmm(req == null ? null : req.bookAt());
     int end = e.scheduledEnd == null ? 0 : EventService.minutes(e, e.scheduledEnd);
     if (at < end || at > s.lastOrderMin - 30) throw ApiException.bad("BAD_BOOK_TIME", "행사가 끝난 뒤부터 라스트오더 30분 전까지 예약할 수 있어요");
+    if ((s.preBookFrom != null && at < s.preBookFrom) || at > until(s))
+      throw ApiException.bad("BAD_BOOK_TIME", "이 가게는 " + Util.hhmm(s.preBookFrom == null ? end : s.preBookFrom) + "~" + Util.hhmm(until(s)) + "에만 미리 예약을 받아요");
     for (Booking o : bookings.findByEventIdAndDeviceIdOrderByBookAtMinAsc(e.id, d))
       if (!o.storeId.equals(s.id) && o.cancelledAt == null)
         throw ApiException.conflict("BOOKING_ELSEWHERE", "이 행사에는 이미 " + stores.findById(o.storeId).map(x -> x.name).orElse("다른 가게") + " 예약이 있어요. 취소한 뒤 예약해 주세요");

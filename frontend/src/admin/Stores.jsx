@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import { askText } from '../ask.js'
 import { admin, adminToken, usePoll } from '../api.js'
 import AdminLayout from './AdminLayout.jsx'
@@ -27,6 +28,40 @@ function ago(iso) {
 }
 
 // A3 참여 가게 관리 (F-A10~F-A12, F-A14)
+/** 서울 전체: 등록된 모든 가게를 점으로(행사장 주변뿐 아니라 귀갓길 노선 역까지). 색은 상태 */
+function FitAll({ pts }) {
+  const map = useMap()
+  const key = pts.length
+  useEffect(() => { if (pts.length > 1) map.fitBounds(pts, { padding: [20, 20] }) }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
+function StoreMap({ rows }) {
+  const pts = rows.filter((s) => s.lat && s.lng)
+  const color = (s) => (!s.active ? '#8A8F9C' : s.verifyStatus === 'verified' ? '#C2410C' : '#D97706')
+  const stations = new Set(pts.map((s) => s.station).filter(Boolean))
+  return (
+    <section className="stack" style={{ '--gap': '8px', marginBottom: 20 }}>
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: 18 }}>서울 전체 가게 분포</h2>
+        <span className="small sub">역 {stations.size}곳 근처, 가게 {pts.length}곳 · 주황 참여 중, 노랑 인증 전, 회색 비활성</span>
+      </div>
+      <div className="mapbox" style={{ height: 420 }}>
+        <MapContainer center={[37.55, 126.99]} zoom={11} style={{ height: '100%' }} scrollWheelZoom={false}>
+          <TileLayer attribution="&copy; OpenStreetMap" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          {pts.map((s) => (
+            <CircleMarker key={s.storeId} center={[s.lat, s.lng]} radius={6}
+              pathOptions={{ color: '#fff', weight: 1.5, fillColor: color(s), fillOpacity: 0.95 }}>
+              <Tooltip>{s.name}{s.station ? ` · ${s.station}역` : ''}{s.line ? ` (${s.line})` : ''}</Tooltip>
+            </CircleMarker>
+          ))}
+          <FitAll pts={pts.map((s) => [s.lat, s.lng])} />
+        </MapContainer>
+      </div>
+    </section>
+  )
+}
+
 export default function Stores() {
   const full = Boolean(adminToken()) // 로그인 전에는 보기만
   const [q, setQ] = useState('')
@@ -135,6 +170,8 @@ export default function Stores() {
         </section>
       )}
 
+      {rows && filter === 'all' && !q && <StoreMap rows={rows} />}
+
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32 }}>
         <section style={{ flex: '999 1 640px', minWidth: 0 }}>
           <div className="tablewrap">
@@ -145,7 +182,7 @@ export default function Stores() {
                   <tr key={s.storeId} style={{ opacity: s.active ? 1 : 0.55 }}>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {!full ? <b>{s.name}</b> : <button className="linkbtn" style={{ fontWeight: 700, color: 'var(--ink)', textDecoration: 'none' }} onClick={() => toggleActive(s)} title={s.active ? '눌러서 비활성으로 바꾸기' : '눌러서 다시 참여시키기'}>{s.name}</button>}
-                      <br /><span className="small sub">{s.category}, 테이블 {s.tableCount}개{s.active ? '' : ', 비활성'}</span>
+                      <br /><span className="small sub">{s.station ? `${s.station}역 · ` : ''}{s.category}, 테이블 {s.tableCount}개{s.active ? '' : ', 비활성'}</span>
                     </td>
                     <td>
                       <span style={{ color: s.benefitHidden ? 'var(--tarp-dark)' : s.benefitText ? 'var(--ink)' : 'var(--sub)' }}>

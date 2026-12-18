@@ -50,4 +50,7 @@ public class Store {
   public String keywords;
   /** 행사마다 앱에서 미리 예약 받을 팀 수. null이나 0이면 미리 예약은 안 받고 당일 자리 맡기만 */
   public Integer preBookTeams;
+  /** 미리 예약 받는 시간대(서비스일 기준 분, 25:00 = 1500). null이면 행사 끝난 뒤부터 / 라스트오더 30분 전까지 */
+  public Integer preBookFrom;
+  public Integer preBookUntil;
 }

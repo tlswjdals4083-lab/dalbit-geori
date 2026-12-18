@@ -74,6 +74,15 @@ public class SeatService {
     return bookings.findByEventIdAndStoreIdAndCancelledAtIsNull(e.id, storeId).stream().filter(b -> keepsTable(b, m)).count();
   }
 
+  /** 방문 확인 뒤 테이블에 머문다고 보는 시간(분). 지나면 자동으로 빈 테이블로 돌린다 */
+  public static final int STAY_MIN = 90;
+
+  /** 손님이 나간 테이블 하나를 다시 빈 테이블로(가게 테이블 수를 넘지 않게) */
+  public void freeOne(StoreDay d) {
+    int max = stores.findById(d.storeId).map(s -> s.tableCount).orElse(d.freeTables + 1);
+    d.freeTables = Math.min(max, d.freeTables + 1);
+  }
+
   public int available(Event e, StoreDay d, LocalDateTime now) {
     if (paused(d, now)) return 0; // 꽉 참: 새 자리는 안 받지만 목록에는 남고 줄은 설 수 있다
     long offers = queue.countByEventIdAndStoreIdAndStatusAndOfferExpiresAtAfter(e.id, d.storeId, "offered", now);
@@ -218,6 +227,7 @@ public class SeatService {
     if (!"held".equals(h.status) || !h.expiresAt.isAfter(now)) throw new ApiException(org.springframework.http.HttpStatus.GONE, "HOLD_EXPIRED", "자리 맡기 시간이 지났어요");
     StoreDay d = days.lock(e.id, h.storeId).orElseThrow();
     h.status = "visited";
+    h.visitedAt = now;
     d.freeTables = Math.max(0, d.freeTables - 1);
     act(e, now, "visit", h.storeId, device);
     return h;
@@ -301,6 +311,11 @@ public class SeatService {
     for (Hold h : holds.findByEventIdAndStatusAndExpiresAtLessThanEqual(e.id, "held", now)) {
       h.status = "expired";
       act(e, now, h.preHold && h.departedAt == null ? "no_show" : "hold_expired", h.storeId, h.deviceId);
+    }
+    // 사장님이 "나갔어요"를 깜빡해도 머무는 시간이 지나면 테이블을 돌려준다(그래야 줄 선 손님이 불린다)
+    for (Hold h : holds.findByEventIdAndStatusAndLeftAtIsNullAndVisitedAtLessThanEqual(e.id, "visited", now.minusMinutes(STAY_MIN))) {
+      StoreDay d = days.lock(e.id, h.storeId).orElse(null); // 가게 행을 먼저 잠가 "나갔어요"와 겹쳐도 한 번만
+      if (d != null && holds.markLeft(h.id, now) == 1) freeOne(d);
     }
     for (QueueEntry q : queue.findByEventIdAndStatusAndOfferExpiresAtLessThanEqual(e.id, "offered", now)) {
       q.status = "expired";

@@ -25,4 +25,6 @@ public class Booking {
   public LocalDateTime visitedAt;
   /** 가게 사정으로 사장님이 취소한 시각 */
   public LocalDateTime cancelledAt;
+  /** 손님이 나가 테이블을 돌려준 시각 */
+  public LocalDateTime leftAt;
 }

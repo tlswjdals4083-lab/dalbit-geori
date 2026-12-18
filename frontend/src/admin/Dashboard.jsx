@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
+import { useEffect, useState } from 'react'
+import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import { ask } from '../ask.js'
 import { admin, adminToken, citizen, usePoll } from '../api.js'
 import { useEvent } from '../event.jsx'
@@ -12,6 +12,16 @@ const REPLY = { accept: '받음', decline: '쉼' }
 const END_SOURCE = { manual: '직접 표시', schedule: '예정 시각', scenario: '시연 시나리오' }
 
 // A1 행사 대시보드 (F-A01~F-A07, F-A13)
+/** 행사장 밖 노선 가게에 방문이 있으면 그 가게들까지 보이게 넓힌다 */
+function FitVisits({ venue, far }) {
+  const map = useMap()
+  const key = far.map((s) => s.storeId).join(',')
+  useEffect(() => {
+    if (far.length) map.fitBounds([[venue.lat, venue.lng], ...far.map((s) => [s.lat, s.lng])], { padding: [30, 30], maxZoom: 15 })
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
 export default function Dashboard() {
   const { ev: current } = useEvent()
   const full = Boolean(adminToken()) // 로그인 전에는 보기만(조작·내려받기 없음, 천천히 새로고침)
@@ -132,16 +142,18 @@ export default function Dashboard() {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32 }}>
         <section style={{ flex: '1 1 420px', minWidth: 0 }} className="stack">
           <h2 style={{ fontSize: 18 }}>골목별 방문</h2>
+          <span className="small sub">행사장 주변 가게와, 이 행사 손님이 다녀간 귀갓길 노선 가게까지 보여요. 전체 가게 분포는 '참여 가게' 메뉴에서 볼 수 있어요.</span>
           <div className="mapbox">
             {ev && (
               <MapContainer key={ev.eventId} center={[ev.venueLat, ev.venueLng]} zoom={15} style={{ height: '100%' }}>
                 <TileLayer attribution="&copy; OpenStreetMap" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                {(stores ?? []).filter((s) => meters({ lat: ev.venueLat, lng: ev.venueLng }, s) < 1500).map((s) => (
+                {(stores ?? []).filter((s) => meters({ lat: ev.venueLat, lng: ev.venueLng }, s) < 1500 || s.visits > 0).map((s) => (
                   <CircleMarker key={s.storeId} center={[s.lat, s.lng]} radius={6 + s.visits * 3}
                     pathOptions={{ color: '#C2410C', fillColor: '#C2410C', fillOpacity: s.reply === 'accept' ? 0.6 : 0.15 }}>
                     <Tooltip>{s.name}: 방문 {s.visits}, 꽉 참 {s.pauseCount}회</Tooltip>
                   </CircleMarker>
                 ))}
+                <FitVisits venue={{ lat: ev.venueLat, lng: ev.venueLng }} far={(stores ?? []).filter((s) => s.visits > 0 && meters({ lat: ev.venueLat, lng: ev.venueLng }, s) >= 1500)} />
               </MapContainer>
             )}
           </div>

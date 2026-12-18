@@ -40,9 +40,18 @@ class MerchantApiTest {
 
   @Test
   void bookSlotsStopBeforeLastOrder() {
-    assertEquals(java.util.List.of(1270, 1300, 1330, 1360), PreBookApi.slots(1270, 23 * 60 + 30));
-    assertEquals(java.util.List.of(1270, 1300), PreBookApi.slots(1270, 1330)); // 라스트오더 30분 전까지
-    assertTrue(PreBookApi.slots(1270, 1290).isEmpty());
+    var s = new kr.dalbit.geori.domain.Store();
+    s.lastOrderMin = 23 * 60 + 30;
+    assertEquals(java.util.List.of(1270, 1300, 1330, 1360), PreBookApi.slots(1270, s));
+    s.lastOrderMin = 1330;
+    assertEquals(java.util.List.of(1270, 1300), PreBookApi.slots(1270, s)); // 라스트오더 30분 전까지
+    s.lastOrderMin = 1290;
+    assertTrue(PreBookApi.slots(1270, s).isEmpty());
+    // 사장님이 정한 시간대: 22:30~23:00이면 추천이 21:10이어도 22:30부터, 23:00까지만
+    s.lastOrderMin = 25 * 60;
+    s.preBookFrom = 22 * 60 + 30;
+    s.preBookUntil = 23 * 60;
+    assertEquals(java.util.List.of(1350, 1380), PreBookApi.slots(1270, s));
     assertEquals(0, PreBookApi.teams(new kr.dalbit.geori.domain.Store())); // 안 정한 가게는 안 받음
   }
 

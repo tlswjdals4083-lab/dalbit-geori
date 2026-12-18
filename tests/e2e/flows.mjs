@@ -65,6 +65,15 @@ const up = (await g1('GET', '/events')).registered.find((e) => e.phase === 'upco
 await g1('PUT', `/events/${up}/prebook/${pocha.storeId}`, { bookAt: '22:00', partySize: 2 })
 assert.equal((await client({ 'X-Merchant-Token': `demo-store-${pocha.storeId}` })('GET', '/merchant/prebook')).length, 1)
 await g1('DELETE', `/events/${up}/prebook/${pocha.storeId}`)
+// 사장님이 미리 예약 받을 시간대를 정하면 손님은 그 안에서만 고른다
+const pm0 = client({ 'X-Merchant-Token': `demo-store-${pocha.storeId}` })
+assert.equal((await fails(() => pm0('PUT', '/merchant/store', { preBookFrom: '23:00', preBookUntil: '22:30' })))?.body?.code, 'BAD_PREBOOK_TIME')
+assert.equal((await pm0('PUT', '/merchant/store', { preBookFrom: '22:30', preBookUntil: '' })).preBookFrom, '22:30')
+const pochaCard = (await g1('GET', `/events/${up}/stores`)).find((c) => c.storeId === pocha.storeId)
+assert.ok(pochaCard.bookSlots.length && pochaCard.bookSlots.every((x) => x >= '22:30'), pochaCard.bookSlots.join(','))
+assert.equal((await fails(() => g1('PUT', `/events/${up}/prebook/${pocha.storeId}`, { bookAt: '22:00', partySize: 2 })))?.body?.code, 'BAD_BOOK_TIME')
+await pm0('PUT', '/merchant/store', { preBookFrom: '', preBookUntil: '' })
+step('사장님이 정한 미리 예약 시간대 밖은 손님이 고를 수 없음')
 step('종로포차 예약이 사장님 예약 관리에 보임')
 step('행사 고르기 전 주변 인파, 예정 행사 예매 페이지')
 step('다른 가게 자리를 맡으면 확인 뒤 이전 자리 취소')
@@ -92,6 +101,17 @@ const twice = await Promise.all([1, 2, 3].map(() => g1('POST', `/holds/${mine.ho
 assert.ok(twice.every((h) => h.status === 'visited'))
 assert.equal(await freeOf(), freeBefore - 1)
 step('가게 QR: 다른 가게 QR은 막고, 여러 번 찍어도 방문은 한 번')
+
+// 손님이 나가면 사장님이 "나갔어요"를 눌러 빈 테이블을 돌려받는다(두 번 눌러도 하나만)
+const mB = client({ 'X-Merchant-Token': `demo-store-${B.storeId}` })
+const leftGuest = (await mB('GET', '/merchant/live')).guests.find((g) => g.id === 'h' + mine.holdId)
+assert.equal(leftGuest?.coming, false)
+await Promise.all([1, 2].map(() => mB('POST', `/merchant/guests/${leftGuest.id}/left`, {})))
+const afterLeft = await mB('GET', '/merchant/live')
+assert.equal(afterLeft.freeTables, freeBefore)
+assert.ok(!afterLeft.guests.some((g) => g.id === leftGuest.id))
+assert.equal((await fails(() => client({ 'X-Merchant-Token': `demo-store-${A.storeId}` })('POST', `/merchant/guests/${leftGuest.id}/left`, {})))?.status, 404)
+step('손님이 나가면 나갔어요로 빈 테이블이 다시 늘고, 다른 가게는 못 누름')
 
 // 3. 기기당 자리 맡기 요청 제한(1분에 6번)
 let limited = null

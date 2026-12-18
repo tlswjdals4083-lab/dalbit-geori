@@ -277,11 +277,14 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
   const [lastOrder, setLastOrder] = useState(me.lastOrder?.replace(/^2([4-9]):/, (_, d) => `0${d - 4}:`) ?? '23:30')
   const [info, setInfo] = useState(() => infoFrom(me))
   const [preBook, setPreBook] = useState(me.preBookTeams ?? 0)
+  const toInput = (t) => t?.replace(/^2([4-9]):/, (_, d) => `0${d - 4}:`) ?? ''
+  const [bookFrom, setBookFrom] = useState(toInput(me.preBookFrom))
+  const [bookUntil, setBookUntil] = useState(toInput(me.preBookUntil))
   const [error, setError] = useState(null)
 
   async function save() {
     try {
-      await api.put('/store', { tableCount: tables, lastOrder, preBookTeams: Math.min(preBook, tables) })
+      await api.put('/store', { tableCount: tables, lastOrder, preBookTeams: Math.min(preBook, tables), preBookFrom: bookFrom, preBookUntil: bookUntil })
       await saveInfo(api, info)
       onDone()
     } catch (e) {
@@ -316,6 +319,17 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
             <div className="row">
               <span className="small sub">행사마다 몇 팀까지 받을까요?</span>
               <Stepper value={Math.min(preBook, tables)} min={1} max={tables} onChange={setPreBook} label="미리 예약 팀" />
+            </div>
+          )}
+          {preBook > 0 && (
+            <div className="stack" style={{ '--gap': '6px' }}>
+              <span className="small sub">받을 시간</span>
+              <span className="row" style={{ gap: 6, justifyContent: 'flex-start' }}>
+                <input type="time" aria-label="미리 예약 받기 시작" className="field strong" style={{ width: 150, textAlign: 'center' }} value={bookFrom} onChange={(e) => setBookFrom(e.target.value)} />
+                <span>~</span>
+                <input type="time" aria-label="미리 예약 받기 끝" className="field strong" style={{ width: 150, textAlign: 'center' }} value={bookUntil} onChange={(e) => setBookUntil(e.target.value)} />
+              </span>
+              <span className="small sub">비워 두면 행사가 끝난 뒤부터 라스트오더 30분 전까지 받아요. 손님은 이 시간 안에서만 예약 시각을 골라요.</span>
             </div>
           )}
           <p className="small sub" style={{ margin: 0 }}>받으면 손님이 행사 탭의 '다가오는 행사'에서 귀갓길 시각에 맞춰 미리 예약해요. 들어온 예약은 '예약 관리'에서 보고 취소할 수 있어요.</p>
@@ -437,15 +451,17 @@ function Live({ api, onChangeReply, onSetup, onBookings }) {
       <main className="pad stack" style={{ '--gap': '0', paddingTop: 0 }}>
         <h2 style={{ margin: '20px 0 6px', fontSize: 16 }}>자리 맡은 손님{live.guests.length > 0 ? ` ${live.guests.length}팀` : ''}</h2>
         {live.guests.length === 0 && <p className="small sub" style={{ padding: '10px 0' }}>아직 없어요. 손님이 앱에서 자리를 맡으면 여기에 떠요.</p>}
-        {live.guests.map((g, i) => (
-          <div key={i} className="row divider" style={{ padding: '12px 0', alignItems: 'flex-start' }}>
+        {live.guests.map((g) => (
+          <div key={g.id} className="row divider" style={{ padding: '12px 0', alignItems: 'flex-start' }}>
             <b style={{ fontSize: 17 }}>{g.who}</b>
             <span className="stack" style={{ '--gap': '2px', alignItems: 'flex-end', textAlign: 'right' }}>
               <span style={{ fontSize: 15, fontWeight: 600, color: g.coming ? 'var(--tarp)' : 'var(--sub)' }}>{g.state}</span>
               {g.sub && <span className="small sub">{g.sub}</span>}
+              {!g.coming && <button className="mini" style={{ marginTop: 4 }} onClick={async () => setLive(await api.post(`/guests/${g.id}/left`, {}))}>나갔어요, 테이블 비움</button>}
             </span>
           </div>
         ))}
+        {live.guests.some((g) => !g.coming) && <p className="small sub" style={{ marginTop: 8 }}>손님이 나가면 눌러 주세요. 빈 테이블이 하나 늘고, 줄 선 손님을 앱이 불러요. 깜빡해도 도착 {live.stayMin}분 뒤엔 자동으로 비워요.</p>}
         <div className="row" style={{ margin: '18px 0 4px' }}>
           <h2 style={{ fontSize: 16 }}>줄 선 손님</h2>
           <button className="mini soft" style={{ borderRadius: 18 }} onClick={() => update({ queueOpen: !live.queueOpen })}>{live.queueOpen ? '대기 받지 않기' : '대기 다시 받기'}</button>

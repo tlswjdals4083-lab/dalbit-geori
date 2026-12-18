@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -97,6 +98,14 @@ public final class Repos {
     long countByEventIdAndDeviceIdAndStatus(Long eventId, String deviceId, String status);
 
     List<Hold> findByEventIdAndStatus(Long eventId, String status);
+
+    /** 방문한 지 오래됐는데 아직 나감 처리가 안 된 손님(자동으로 테이블을 돌려준다) */
+    List<Hold> findByEventIdAndStatusAndLeftAtIsNullAndVisitedAtLessThanEqual(Long eventId, String status, LocalDateTime t);
+
+    /** 나감 표시: 아직 안 나간 손님일 때만 1. 메모리에 든 옛 값이 아니라 DB를 보고 정해서 테이블을 두 번 돌려주지 않는다 */
+    @Modifying
+    @Query("update Hold h set h.leftAt = :at where h.id = :id and h.leftAt is null")
+    int markLeft(@Param("id") Long id, @Param("at") LocalDateTime at);
 
     List<Hold> findByEventId(Long eventId);
 

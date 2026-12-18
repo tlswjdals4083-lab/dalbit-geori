@@ -492,10 +492,10 @@ public class CitizenApi {
       m.put("reviewCount", reviews.countByStoreId(s.id));
       dest.ifPresent(st -> m.put("stayUntil", Util.hhmm(recs.stayUntil(e, s, st))));
       if (pre) {
-        int at = PreBookApi.bookAtMin(e, s, atHome ? stop : -1);
-        m.put("bookAt", Util.hhmm(at));
-        m.put("bookSlots", PreBookApi.slots(at, s.lastOrderMin).stream().map(Util::hhmm).toList());
-        m.put("preBook", PreBookApi.teams(s) > 0);
+        List<Integer> slots = PreBookApi.slots(PreBookApi.bookAtMin(e, s, atHome ? stop : -1), s);
+        m.put("bookAt", slots.isEmpty() ? null : Util.hhmm(slots.get(0)));
+        m.put("bookSlots", slots.stream().map(Util::hhmm).toList());
+        m.put("preBook", PreBookApi.teams(s) > 0 && !slots.isEmpty()); // 받는 시간대에 갈 수 있는 시각이 없으면 예약 버튼을 안 보인다
         m.put("bookLeft", Math.max(0, PreBookApi.teams(s) - bookings.findByEventIdAndStoreIdAndCancelledAtIsNull(e.id, s.id).size()));
       }
       if (!atHome && !pre) {

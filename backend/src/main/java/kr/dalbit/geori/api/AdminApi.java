@@ -440,6 +440,8 @@ public class AdminApi {
       @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "all") String filter) {
     boolean full = view(auth);
     List<Map<String, Object>> out = new ArrayList<>();
+    Map<Long, Station> st = new HashMap<>();
+    stationRepo.findAll().forEach(x -> st.put(x.id, x));
     for (Store s : stores.findAllByOrderByNameAsc()) {
       if (!q.isBlank() && !s.name.contains(q.strip())) continue;
       boolean consent = consentRepo.findBySubjectTypeAndSubjectIdOrderByIdAsc("store", String.valueOf(s.id)).stream().anyMatch(c -> c.agreed);
@@ -461,6 +463,12 @@ public class AdminApi {
       m.put("consentVersion", consent ? s.consentVersion : null);
       m.put("verifyStatus", s.verifyStatus);
       m.put("goodPrice", s.goodPrice);
+      // 서울 전체 지도용: 가게 위치와 가까운 역(가게 위치는 손님 화면에도 공개)
+      m.put("lat", s.lat);
+      m.put("lng", s.lng);
+      Station near = s.stationId == null ? null : st.get(s.stationId);
+      m.put("station", near == null ? null : near.name);
+      m.put("line", near == null ? null : near.line);
       out.add(m);
       if (!full) continue; // 둘러보기에는 사업자 정보(번호·대표자·주소)와 링크 사용 기록을 보내지 않는다
       m.put("linkLastUsedAt", used == null ? null : used.toString());
