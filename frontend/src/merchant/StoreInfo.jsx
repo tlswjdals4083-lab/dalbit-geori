@@ -40,6 +40,7 @@ async function shrink(file) {
 /** 처음 값: 서버의 me에서 */
 export function infoFrom(me) {
   return {
+    name: me.name ?? '',
     intro: me.intro ?? '',
     category: me.category ?? '한식',
     avgPrice: me.avgPrice || 15000,
@@ -57,6 +58,7 @@ export function infoFrom(me) {
 /** 저장: 가게 정보 → 메뉴 순서로 */
 export async function saveInfo(api, info) {
   await api.put('/store', {
+    ...(info.name?.trim() ? { name: info.name } : {}),
     intro: info.intro,
     category: info.category,
     avgPrice: Number(info.avgPrice) || 0,
@@ -102,6 +104,9 @@ export default function StoreInfo({ api, me, info, onChange }) {
     <div className="stack" style={{ '--gap': '22px' }}>
       <section className="stack" style={{ '--gap': '10px' }}>
         <b style={{ fontSize: 17 }}>가게 소개</b>
+        <label className="stack small" style={{ '--gap': '6px' }}>가게 이름(간판 그대로)
+          <input className="field" maxLength={30} placeholder="예: 달빛포차" value={info.name} onChange={(e) => set({ name: e.target.value })} />
+        </label>
         <label className="stack small" style={{ '--gap': '6px' }}>업종
           <select className="field" value={info.category} onChange={(e) => set({ category: e.target.value })}>
             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}

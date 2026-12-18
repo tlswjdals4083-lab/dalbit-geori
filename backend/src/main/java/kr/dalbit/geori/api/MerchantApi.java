@@ -294,13 +294,18 @@ public class MerchantApi {
 
   public record SetupReq(Integer tableCount, String benefitText, String lastOrder, String intro, String category, Integer avgPrice,
       String exitName, List<String> photoUrls, Double lat, Double lng, String address, List<String> keywords,
-      Integer preBookTeams, String preBookFrom, String preBookUntil) {}
+      Integer preBookTeams, String preBookFrom, String preBookUntil, String name) {}
 
   /** 처음 설정 (F-M01, M1 화면). */
   @PutMapping("/store")
   @Transactional
   public Map<String, Object> setup(@RequestHeader("X-Merchant-Token") String token, @RequestBody SetupReq req) {
     Store s = auth(token, true);
+    if (req.name() != null) { // 간판이 바뀌면 사장님이 직접 고친다
+      String nm = req.name().strip();
+      if (nm.isEmpty() || nm.length() > 30) throw ApiException.bad("BAD_STORE_NAME", "가게 이름은 1~30자예요");
+      s.name = nm;
+    }
     if (req.tableCount() != null) {
       if (req.tableCount() < 1 || req.tableCount() > 60) throw ApiException.bad("BAD_TABLE_COUNT", "테이블 수는 1~60개예요");
       s.tableCount = req.tableCount();
