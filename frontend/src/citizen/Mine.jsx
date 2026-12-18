@@ -6,6 +6,7 @@ import { Phone, useEvent } from '../event.jsx'
 import { IconBack, IconSeat } from '../icons.jsx'
 import { clock } from './parts.jsx'
 import QrScanner from './QrScanner.jsx'
+import { dayLabel } from './DayBook.jsx'
 
 // 내 자리 탭: 맡아 둔 자리나 줄 선 가게가 있으면 그 화면으로, 없으면 빈 화면
 export default function Mine() {
@@ -13,6 +14,8 @@ export default function Mine() {
   const nav = useNavigate()
   const [empty, setEmpty] = useState(false)
   const [books, setBooks] = useState([]) // 행사 전에 미리 예약해 둔 가게
+  const [dayBooks, setDayBooks] = useState([]) // 행사 없는 날도 포함한 날짜 예약
+  useEffect(() => { citizen.get('/daybook/me').then(setDayBooks).catch(() => {}) }, [])
   const [scan, setScan] = useState(null) // QR로 방문 확인할 예약
   const { state } = useLocation() // 휴대폰 카메라로 예약한 가게 QR을 찍고 온 경우의 결과
   const [msg, setMsg] = useState(state?.msg ?? null)
@@ -66,6 +69,17 @@ export default function Mine() {
         <span style={{ width: 40 }} />
       </header>
       <main className="pad stack" style={{ '--gap': '14px', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+        {dayBooks.length > 0 && (
+          <section className="stack" style={{ '--gap': '10px', width: '100%', textAlign: 'left' }}>
+            <b style={{ fontSize: 17 }}>날짜 예약</b>
+            {dayBooks.map((b) => (
+              <Link key={b.bookingId} to={`/store/${b.storeId}`} className="note row" style={{ gap: 8, color: 'inherit', textDecoration: 'none' }}>
+                <span><b>{b.name}</b> {dayLabel(b.date)} {clock(b.bookAt)}, {b.partySize}명<br /><span className="small sub">예약 번호 D{b.bookingId}</span></span>
+                {b.cancelled ? <span className="small sub">가게 사정으로 취소됐어요</span> : <span className="badge good">확정</span>}
+              </Link>
+            ))}
+          </section>
+        )}
         {books.length > 0 && (
           <section className="stack" style={{ '--gap': '10px', width: '100%', textAlign: 'left' }}>
             <b style={{ fontSize: 17 }}>미리 예약한 가게</b>
@@ -82,7 +96,7 @@ export default function Mine() {
           </section>
         )}
         {msg && <span className="small" role="status">{msg}</span>}
-        {empty && books.length === 0 && (
+        {empty && books.length === 0 && dayBooks.length === 0 && (
           <>
             <span className="cat-icon" style={{ background: 'var(--wash)', color: 'var(--sub)' }}><IconSeat size={30} /></span>
             <b style={{ fontSize: 18 }}>맡아 둔 자리가 없어요</b>

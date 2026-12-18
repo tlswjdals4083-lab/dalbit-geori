@@ -68,8 +68,8 @@ export function Keywords({ list, sig }) {
 
 /** 식당 목록 한 줄: 이름·별점 / 출구에서 몇 분 / 웨이팅·1인 금액 / (있으면) 오늘만 혜택 */
 export function StoreRow({ s, pre }) {
-  // 서울 행사(등록 안 됨)·행사 전(미리 예약)에는 자리 맡기가 안 돼서 상세로 가지 않는다
-  const still = s.status === 'info' || s.status === 'reserve'
+  // 서울 행사(등록 안 됨)는 앱 가게가 아니라 상세가 없다. 행사 전(미리 예약)은 상세에서 가게 정보·날짜 예약을 본다
+  const still = s.status === 'info'
   const Tag = still ? 'div' : Link
   return (
     <Tag {...(still ? {} : { to: `/store/${s.storeId}` })} className="listrow">
@@ -92,7 +92,7 @@ export function StoreRow({ s, pre }) {
           <span style={{ fontSize: 14, fontWeight: 700 }}>1인 {won(s.avgPrice)}</span>
         </span>
         <BenefitLine text={s.benefit} when={s.status === 'reserve' ? '행사 날' : undefined} />
-        {s.status === 'reserve' && pre && <ReserveBox s={s} eventId={pre.eventId} booking={pre.bookings?.find((b) => b.storeId === s.storeId)} onChange={pre.reload} />}
+        {s.status === 'reserve' && pre && <span onClick={(e) => e.preventDefault()}><ReserveBox s={s} eventId={pre.eventId} booking={pre.bookings?.find((b) => b.storeId === s.storeId)} onChange={pre.reload} /></span>}
         <PerkLine text={s.perk} />
         <WaitTipLine t={s.waitTip} />
       </span>

@@ -330,14 +330,14 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
           <input id="lo" type="time" className="field strong" style={{ width: 140, textAlign: 'center' }} value={lastOrder} onChange={(e) => setLastOrder(e.target.value)} />
         </div>
         <div className="stack" style={{ '--gap': '8px' }}>
-          <span style={{ fontSize: 16, fontWeight: 700 }}>다가오는 행사 미리 예약</span>
+          <span style={{ fontSize: 16, fontWeight: 700 }}>앱 예약 받기(행사 날·평소 날)</span>
           <div className="chips" style={{ border: 0, padding: 0 }} aria-label="미리 예약 받기">
             <button type="button" className={'chiptab' + (preBook === 0 ? ' on' : '')} aria-pressed={preBook === 0} onClick={() => setPreBook(0)}>받지 않아요</button>
             <button type="button" className={'chiptab' + (preBook > 0 ? ' on' : '')} aria-pressed={preBook > 0} onClick={() => setPreBook((n) => n || Math.min(2, tables))}>받아요</button>
           </div>
           {preBook > 0 && (
             <div className="row">
-              <span className="small sub">행사마다 몇 팀까지 받을까요?</span>
+              <span className="small sub">하루에 몇 팀까지 받을까요?</span>
               <Stepper value={Math.min(preBook, tables)} min={1} max={tables} onChange={setPreBook} label="미리 예약 팀" />
             </div>
           )}
@@ -349,10 +349,10 @@ function Setup({ api, me, first = false, onDone, onCancel }) {
                 <span>~</span>
                 <input type="time" aria-label="미리 예약 받기 끝" className="field strong" style={{ width: 150, textAlign: 'center' }} value={bookUntil} onChange={(e) => setBookUntil(e.target.value)} />
               </span>
-              <span className="small sub">비워 두면 행사가 끝난 뒤부터 라스트오더 30분 전까지 받아요. 손님은 이 시간 안에서만 예약 시각을 골라요.</span>
+              <span className="small sub">비워 두면 행사 날은 행사가 끝난 뒤부터, 평소 날은 저녁 6시부터 라스트오더 30분 전까지 받아요. 손님은 이 시간 안에서만 예약 시각을 골라요.</span>
             </div>
           )}
-          <p className="small sub" style={{ margin: 0 }}>받으면 손님이 행사 탭의 '다가오는 행사'에서 귀갓길 시각에 맞춰 미리 예약해요. 들어온 예약은 '예약 관리'에서 보고 취소할 수 있어요.</p>
+          <p className="small sub" style={{ margin: 0 }}>받으면 손님이 '다가오는 행사'에서 귀갓길 시각에 맞춰 미리 예약하고, 행사 없는 날에도 가게 화면의 '날짜 예약'에서 2주 안의 날짜를 골라 예약해요. 들어온 예약은 '예약 관리'에서 보고 취소할 수 있어요.</p>
         </div>
         <p className="small sub">손님께 드릴 혜택은 행사 날 "오늘 손님 받으세요?" 화면에서 골라요.</p>
         <StoreInfo api={api} me={me} info={info} onChange={setInfo} />

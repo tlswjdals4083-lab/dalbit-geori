@@ -5,16 +5,17 @@ import { citizen, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
 import { IconBack, IconClock, IconGift, IconPeople, IconPin, IconTrain, IconWon, Thumb } from '../icons.jsx'
 import { Keywords, PerkLine, Stars, WaitTipLine, clock, won } from './parts.jsx'
+import DayBook from './DayBook.jsx'
 import RouteMap, { RouteSummary, useRoute, useMyPosition, useTrip } from './RouteMap.jsx'
 
-const TABS = [['wait', '웨이팅'], ['menu', '메뉴'], ['review', '리뷰']]
+const TABS = [['wait', '웨이팅'], ['book', '날짜 예약'], ['menu', '메뉴'], ['review', '리뷰']]
 
 // 가게 상세: 사진, 요약, 혜택, 가는 길 지도(고른 동선), 웨이팅/메뉴/리뷰 탭, 아래 고정 버튼
 export default function StoreDetail() {
   const { storeId } = useParams()
   const { ev } = useEvent()
   const nav = useNavigate()
-  const [tab, setTab] = useState('wait')
+  const [tab, setTab] = useState(null)
   const [party, setParty] = useState(2)
   const [error, setError] = useState(null)
   const trip = useTrip(ev)
@@ -43,9 +44,11 @@ export default function StoreDetail() {
   const full = s.availableTables <= 0
   const pre = !s.ended
   const photos = s.photos.length ? s.photos : [null]
+  const shown = tab ?? (s.upcoming ? 'book' : 'wait')
 
   let cta
-  if (!s.open) cta = <button className="btn" disabled>오늘은 손님을 받지 않아요</button>
+  if (s.upcoming) cta = <button className="btn" onClick={() => setTab('book')}>날짜 골라 예약하기</button>
+  else if (!s.open) cta = <button className="btn" disabled>오늘은 손님을 받지 않아요</button>
   else if (full) cta = <button className="btn" disabled={!s.queueOpen} onClick={() => act('queue')}>{s.queueOpen ? '웨이팅 하기' : '대기를 받지 않아요'}</button>
   else if (pre && s.preHoldLeft <= 0) cta = <button className="btn" disabled>미리 맡기 마감, 끝나고 맡기</button>
   else cta = <button className="btn" onClick={() => act('hold')}>{pre ? '미리 자리 맡기' : `${s.holdMinutes}분 자리 맡기`}</button>
@@ -97,13 +100,17 @@ export default function StoreDetail() {
 
         <div className="tabs" role="tablist">
           {TABS.map(([k, v]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            <button key={k} role="tab" aria-selected={shown === k} className={shown === k ? 'on' : ''} onClick={() => setTab(k)}>
               {v}{k === 'review' && s.reviewCount ? ` ${s.reviewCount}` : ''}
             </button>
           ))}
         </div>
 
-        {tab === 'wait' && (
+        {shown === 'book' && <DayBook storeId={s.storeId} name={s.name} />}
+
+        {shown === 'wait' && s.upcoming && <p className="pad note">행사 날 저녁에 빈 테이블과 웨이팅이 여기에 떠요. 미리 가려면 '날짜 예약'에서 예약하세요.</p>}
+
+        {shown === 'wait' && !s.upcoming && (
           <section className="pad stack" style={{ '--gap': '12px' }}>
             <div className="waitcard">
               <span className="badge store">매장</span>
@@ -119,7 +126,7 @@ export default function StoreDetail() {
           </section>
         )}
 
-        {tab === 'menu' && (
+        {shown === 'menu' && (
           <section>
             {s.menus.map((m, i) => (
               <div key={i} className="menurow">
@@ -135,7 +142,7 @@ export default function StoreDetail() {
           </section>
         )}
 
-        {tab === 'review' && (
+        {shown === 'review' && (
           <section>
             {s.reviews.length === 0 && <p className="pad sub">아직 리뷰가 없어요.</p>}
             {s.reviews.map((r, i) => (
@@ -153,11 +160,11 @@ export default function StoreDetail() {
       <footer className="sticky">
         {error && <p className="error" role="alert" style={{ marginBottom: 8 }}>{error}</p>}
         <div className="row" style={{ gap: 10 }}>
-          <div className="stepper compact" aria-label="인원">
+          {!s.upcoming && <div className="stepper compact" aria-label="인원">
             <button aria-label="한 명 빼기" onClick={() => setParty(Math.max(1, party - 1))}>−</button>
             <span>{party}명</span>
             <button aria-label="한 명 더하기" onClick={() => setParty(Math.min(8, party + 1))}>+</button>
-          </div>
+          </div>}
           <div style={{ flex: 1 }}>{cta}</div>
         </div>
       </footer>

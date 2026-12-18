@@ -220,6 +220,20 @@ public final class Repos {
     void deleteByDeviceId(String deviceId);
   }
 
+  public interface DayBookingRepo extends JpaRepository<DayBooking, Long> {
+    List<DayBooking> findByStoreIdAndBookDateAndCancelledAtIsNull(Long storeId, java.time.LocalDate date);
+
+    Optional<DayBooking> findByStoreIdAndDeviceIdAndBookDate(Long storeId, String deviceId, java.time.LocalDate date);
+
+    List<DayBooking> findByDeviceIdAndBookDate(String deviceId, java.time.LocalDate date);
+
+    List<DayBooking> findByDeviceIdAndBookDateGreaterThanEqualOrderByBookDateAscBookAtMinAsc(String deviceId, java.time.LocalDate from);
+
+    List<DayBooking> findByStoreIdAndBookDateGreaterThanEqualOrderByBookDateAscBookAtMinAsc(Long storeId, java.time.LocalDate from);
+
+    void deleteByDeviceId(String deviceId);
+  }
+
   public interface MenuRepo extends JpaRepository<Menu, Long> {
     List<Menu> findByStoreIdOrderBySortOrderAsc(Long storeId);
   }

@@ -297,3 +297,11 @@ a.mini { display: inline-flex; align-items: center; text-decoration: none; color
 .chiptab.mine:not(.on) { background: #FFF1E6; color: var(--tarp-dark); font-weight: 600; }
 
 .leaflet-tooltip.dottip { font-weight: 700; font-size: 13px; padding: 4px 8px; }
+
+/* 날짜 예약: 2주 날짜 가로 줄 */
+.daystrip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.daychip { flex: none; min-width: 76px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; font: inherit; }
+.daychip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.daychip:disabled { opacity: .45; cursor: default; }
+.daychip .evdot { color: var(--tarp, #E8590C); font-weight: 700; }
+.daychip.on .evdot { color: #FFD8A8; }

@@ -35,6 +35,7 @@ public class CitizenApi {
   private final LastTrainService lastTrains;
   private final PushSubRepo pushSubs;
   private final BookingRepo bookings;
+  private final DayBookingRepo dayBookings;
   private final AreaService area;
   /** 시연 때만 가게 QR 값을 손님 화면에 내려 "QR 찍기(시연)" 버튼을 쓴다. 실제 운영에선 가게에 가서 찍어야 한다. */
   @org.springframework.beans.factory.annotation.Value("${app.demo-links:true}")
@@ -42,7 +43,8 @@ public class CitizenApi {
 
   public CitizenApi(EventService events, SeatService seats, RecommendService recs, ConsentService consents,
       StationRepo stations, StoreRepo stores, StoreDayRepo days, TripRepo trips, HoldRepo holds,
-      QueueRepo queue, ActivityRepo acts, MenuRepo menus, ReviewRepo reviews, WalkRouteService walkRoutes, SeoulDataService seoul, StationStatRepo stationStats, SubwayRouteService subway, LastTrainService lastTrains, PushSubRepo pushSubs, BookingRepo bookings, AreaService area) {
+      QueueRepo queue, ActivityRepo acts, MenuRepo menus, ReviewRepo reviews, WalkRouteService walkRoutes, SeoulDataService seoul, StationStatRepo stationStats, SubwayRouteService subway, LastTrainService lastTrains, PushSubRepo pushSubs, BookingRepo bookings, AreaService area, DayBookingRepo dayBookings) {
+    this.dayBookings = dayBookings;
     this.pushSubs = pushSubs;
     this.bookings = bookings;
     this.area = area;
@@ -105,6 +107,7 @@ public class CitizenApi {
     acts.deleteByDeviceId(d);
     reviews.deleteByDeviceId(d);
     bookings.deleteByDeviceId(d);
+    dayBookings.deleteByDeviceId(d);
     pushSubs.deleteByDeviceId(d);
     consents.withdrawCitizen(d);
     return Map.of("ok", true);
@@ -569,7 +572,15 @@ public class CitizenApi {
   public Map<String, Object> store(@RequestHeader("X-Device-Id") String dev, @PathVariable Long eventId, @PathVariable Long storeId) {
     Event e = events.get(eventId);
     Store s = stores.findById(storeId).filter(x -> "verified".equals(x.verifyStatus)).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "가게를 찾을 수 없어요"));
-    StoreDay d = days.findByEventIdAndStoreId(e.id, s.id).orElseThrow(() -> ApiException.notFound("STORE_NOT_FOUND", "오늘 참여하지 않는 가게예요"));
+    boolean upcoming = "upcoming".equals(EventsApi.phase(e));
+    // 다가오는 행사는 아직 응답 전이라 그날 기록이 없다: 가게 정보만 보여 준다(자리 맡기는 행사 날에)
+    StoreDay d = days.findByEventIdAndStoreId(e.id, s.id).orElseGet(() -> {
+      if (!upcoming) throw ApiException.notFound("STORE_NOT_FOUND", "오늘 참여하지 않는 가게예요");
+      StoreDay x = new StoreDay();
+      x.eventId = e.id;
+      x.storeId = s.id;
+      return x;
+    });
     LocalDateTime now = EventService.now(e);
     Station origin = stations.findById(e.originStationId).orElseThrow();
     Map<String, Object> m = new LinkedHashMap<>();
@@ -612,6 +623,7 @@ public class CitizenApi {
     m.put("walkFromVenue", SeatService.walkFromVenue(e, s));
     m.put("group", groupOf(s.category));
     m.put("ended", e.endedAt != null);
+    m.put("upcoming", upcoming);
     m.put("goodPrice", s.goodPrice);
     m.put("moonMarket", Util.moonMarket(s.lat, s.lng, s.keywords));
     m.put("preHoldLeft", e.endedAt == null ? Math.max(0, SeatService.preHoldMax(d) - seats.activePreHolds(e, s.id, now)) : 0);
