@@ -51,8 +51,13 @@ public class SeoulEventsApi {
     return Map.of("count", out.size(), "events", out, "source", "서울시 문화행사 정보", "updatedAt", cachedAt.toString());
   }
 
+  /** 받아 둔 목록(없으면 새로 받는다) */
+  public List<Map<String, Object>> cached() {
+    return cache.isEmpty() ? load() : cache;
+  }
+
   @SuppressWarnings("unchecked")
-  synchronized List<Map<String, Object>> load() {
+  public synchronized List<Map<String, Object>> load() {
     if (key.isEmpty()) return List.of();
     if (cachedAt.isAfter(Instant.now().minusSeconds(3600)) && !cache.isEmpty()) return cache;
     LocalDate today = LocalDate.now(EventService.SEOUL), until = today.plusDays(60);

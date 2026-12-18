@@ -7,6 +7,7 @@ import kr.dalbit.geori.common.ApiException;
 import kr.dalbit.geori.common.Util;
 import kr.dalbit.geori.service.AiService;
 import kr.dalbit.geori.service.EventService;
+import kr.dalbit.geori.service.SeatService;
 import kr.dalbit.geori.service.SettlementService;
 import org.springframework.web.bind.annotation.*;
 
@@ -75,6 +76,7 @@ public class MerchantAiApi {
 
         요청: 오늘 행사에 맞춘 가게 운영 팁을 4~5개 주세요.
         - 첫 줄에 행사 이름으로 짐작되는 손님(어떤 공연·경기를 보고 오는지)을 한 줄로. 이름만으로 알 수 없으면 그렇다고 쓰기.
+        - 둘째 줄에 자료의 '시간 계산' 숫자 그대로 준비 끝낼 시각과 권하는 라스트오더를 한 줄로(숫자를 새로 만들지 않기).
         - 음악이나 가게 TV 화면(예: 공연한 가수의 노래, 경기 하이라이트), 대표 메뉴·재료 준비, 일손·회전, 혜택 안내 중에서 고르기.
         - 음악이나 중계 화면을 권하면 마지막에 '매장 음악·중계는 저작권·중계권을 확인하세요' 한 줄을 붙이기.
         """;
@@ -252,6 +254,16 @@ public class MerchantAiApi {
     return rows;
   }
 
+  /** 행사 날 시간표: {가는 시간, 첫 손님 도착, 준비 끝낼 시각(도착 30분 전), 두 번 받으려면 라스트오더} (분, 자정 넘으면 1440+) */
+  static int[] hours(Event e, Store s) {
+    int travel = SeatService.walkFromVenue(e, s), arrive = PreBookApi.bookAtMin(e, s, -1);
+    return new int[] {travel, arrive, arrive - 30, arrive + STAY_MIN * 2};
+  }
+
+  static String clock(int min) {
+    return min >= 1440 ? "새벽 " + Util.hhmm(min - 1440) : Util.hhmm(min);
+  }
+
   /** AI에게 줄 가게·행사 자료(손님 개인정보는 넣지 않는다) */
   /** 라스트오더가 자정을 넘으면 "새벽 1:30"처럼 쓴다(25:30을 AI가 그대로 옮기지 않게) */
   String facts(Store s, Event e) {
@@ -265,6 +277,12 @@ public class MerchantAiApi {
     sb.append("- 지금 혜택: ").append(s.benefitText == null || s.benefitText.isBlank() ? "없음" : s.benefitText).append('\n');
     sb.append("- 오늘 행사: ").append(e.name).append(", ").append(e.venueName).append(", ").append(e.serviceDate)
         .append(e.scheduledEnd == null ? "" : ", " + EventService.hhmm(e, e.scheduledEnd) + " 종료 예정").append('\n');
+    if (e.scheduledEnd != null) {
+      int[] h = hours(e, s);
+      sb.append("- 시간 계산(코드): 행사장에서 가게까지 약 ").append(h[0]).append("분, 첫 행사 손님 도착 ").append(clock(h[1]))
+          .append(", 준비 끝낼 시각 ").append(clock(h[2])).append(", 행사 손님을 두 번 받으려면 라스트오더 ").append(clock(h[3])).append(" 이후")
+          .append(s.lastOrderMin >= h[3] ? "(지금 라스트오더로 충분)" : "(지금 라스트오더보다 늦음)").append('\n');
+    }
     for (Past p : past(s))
       sb.append("- 지난 기록: ").append(p.event().name).append(" 비워 둔 테이블 ").append(p.freeTables()).append("개, 자리 맡은 팀 ")
           .append(p.holds()).append(", 방문 확인 ").append(p.visits()).append("팀\n");

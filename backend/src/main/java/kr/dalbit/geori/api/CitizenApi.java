@@ -307,6 +307,13 @@ public class CitizenApi {
     return m;
   }
 
+  /** 행사 예매 버튼을 눌렀다는 것만 센다(기기·위치는 남기지 않는다) */
+  @PostMapping("/events/{eventId}/ticket-click")
+  public Map<String, Object> ticketClick(@PathVariable Long eventId) {
+    events.ticketClick(eventId);
+    return Map.of("ok", true);
+  }
+
   @PostMapping("/events/{eventId}/trips")
   @Transactional
   public Map<String, Object> createTrip(@RequestHeader("X-Device-Id") String dev, @PathVariable Long eventId, @RequestBody RouteReq req) {
@@ -478,6 +485,7 @@ public class CitizenApi {
       m.put("avgPrice", s.avgPrice);
       m.put("benefit", s.benefitHidden ? null : s.benefitText);
       m.put("goodPrice", s.goodPrice);
+      m.put("moonMarket", Util.moonMarket(s.lat, s.lng, s.keywords));
       m.put("rating", Math.round(reviews.avgRating(s.id) * 10) / 10.0);
       m.put("reviewCount", reviews.countByStoreId(s.id));
       dest.ifPresent(st -> m.put("stayUntil", Util.hhmm(recs.stayUntil(e, s, st))));
@@ -603,6 +611,7 @@ public class CitizenApi {
     m.put("group", groupOf(s.category));
     m.put("ended", e.endedAt != null);
     m.put("goodPrice", s.goodPrice);
+    m.put("moonMarket", Util.moonMarket(s.lat, s.lng, s.keywords));
     m.put("preHoldLeft", e.endedAt == null ? Math.max(0, SeatService.preHoldMax(d) - seats.activePreHolds(e, s.id, now)) : 0);
     m.put("confirmMinutes", SeatService.CONFIRM_MIN);
     Station originSt = stations.findById(e.originStationId).orElseThrow();

@@ -125,9 +125,9 @@ public class MerchantApi {
   }
 
   static final List<String> CATEGORIES = List.of("한식", "고깃집", "닭갈비", "술집", "호프", "포차", "횟집", "분식");
-  /** 손님 취향 키워드: 분위기(하나만) + 음악 + 받는 지역화폐. 화면 목록(StoreInfo.jsx KEYWORDS)과 같게 */
+  /** 손님 취향 키워드: 분위기(하나만) + 음악 + 자리(야장) + 받는 지역화폐. 화면 목록(StoreInfo.jsx KEYWORDS)과 같게 */
   static final List<String> MOODS = List.of("조용한", "활기찬");
-  static final List<String> KEYWORDS = List.of("조용한", "활기찬", "7080 음악", "재즈", "요즘 K-pop", "서울사랑상품권");
+  static final List<String> KEYWORDS = List.of("조용한", "활기찬", "7080 음악", "재즈", "요즘 K-pop", "야장", "서울사랑상품권");
 
   /** 고른 키워드를 검사해 목록 순서로 저장할 값으로. 아무것도 안 고르면 빈 문자열 */
   static String keywordsOf(List<String> picked) {

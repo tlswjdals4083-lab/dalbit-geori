@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { storeFits, tasteStore } from './taste.js'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { citizen, role, usePoll } from '../api.js'
 import { Phone, useEvent } from '../event.jsx'
@@ -84,11 +85,16 @@ function EventHome() {
   const dealCount = all.filter((s) => s.benefit).length
   // 취향 칩: 지금 손님 받는 가게에 있는 키워드만, 가게 수와 함께
   const tastes = KEYWORDS.map((k) => [k, all.filter((s) => s.keywords?.includes(k)).length]).filter(([, n]) => n > 0)
-  const open = pick === 'deal' ? all.filter((s) => s.benefit) : pick ? all.filter((s) => s.keywords?.includes(pick)) : all
+  const taste = tasteStore.get()
+  const mineCount = all.filter((s) => storeFits(s, taste)).length
+  const open = pick === 'deal' ? all.filter((s) => s.benefit) : pick === 'mine' ? all.filter((s) => storeFits(s, taste)) : pick ? all.filter((s) => s.keywords?.includes(pick)) : all
   const closed = onRoute?.filter((s) => s.status === 'closed') ?? []
-  const near = open.filter((s) => !s.nearHome)
+  // 꽉 차서 웨이팅 중인 가게는 역 묶음에서 빼 맨 아래로(앉을 수 있는 가게부터 보여 손님을 나눈다)
+  const seat = open.filter((s) => s.status !== 'queue')
+  const near = seat.filter((s) => !s.nearHome)
+  const waiting = open.filter((s) => s.status === 'queue' && (trip || !s.nearHome))
   // 노선 순서(행사장 앞 → 타는 역 → 지나는 역·갈아타는 역 → 내리는 역). 같은 역 안에서는 목록 순서(바로 입장 먼저) 유지
-  const stops = groupByStop([...open].sort((a, b) => a.routeOrder - b.routeOrder))
+  const stops = groupByStop([...seat].sort((a, b) => a.routeOrder - b.routeOrder))
   const midway = stops.some((g) => g.along === 'pass' || g.along === 'transfer')
 
   return (
@@ -160,14 +166,15 @@ function EventHome() {
           <div className="chips" style={{ borderBottom: 0, paddingTop: 4 }} aria-label="취향으로 고르기">
             <button className={'chiptab' + (!pick ? ' on' : '')} aria-pressed={!pick} onClick={() => setPick(null)}>전체 {all.length}</button>
             {dealCount > 0 && <button className={'chiptab deal' + (pick === 'deal' ? ' on' : '')} aria-pressed={pick === 'deal'} onClick={() => setPick('deal')}>{upcoming ? '행사 날 혜택' : '오늘만 혜택'} {dealCount}</button>}
+            {mineCount > 0 && <button className={'chiptab mine' + (pick === 'mine' ? ' on' : '')} aria-pressed={pick === 'mine'} onClick={() => setPick(pick === 'mine' ? null : 'mine')}>내 취향 {mineCount}</button>}
             {tastes.map(([k, n]) => <button key={k} className={'chiptab' + (pick === k ? ' on' : '')} aria-pressed={pick === k} onClick={() => setPick(pick === k ? null : k)}>{k} {n}</button>)}
           </div>
         )}
-        {!trip && list && near.length === 0 && <p className="pad sub">행사장 주변에는 지금 손님을 받는 식당이 없어요.</p>}
+        {!trip && list && near.length === 0 && waiting.length === 0 && <p className="pad sub">행사장 주변에는 지금 손님을 받는 식당이 없어요.</p>}
         {!trip && <NearList list={near} area={area} pre={pre} />}
         {trip && list && (
           <>
-            {open.length === 0 && <p className="pad sub">{trip.destination.name}역 가는 길에는 지금 손님을 받는 식당이 없어요.</p>}
+            {seat.length === 0 && waiting.length === 0 && <p className="pad sub">{trip.destination.name}역 가는 길에는 지금 손님을 받는 식당이 없어요.</p>}
             {midway && <p className="note" style={{ margin: '4px 20px 8px' }}>내리는 역이 아닌 곳에서 나갔다가 다시 타면 지하철 기본요금이 한 번 더 들어요.</p>}
             {stops.map((g) => (
               <RouteStop key={g.stop} g={g} area={area}>
@@ -175,6 +182,13 @@ function EventHome() {
               </RouteStop>
             ))}
           </>
+        )}
+        {waiting.length > 0 && (
+          <section aria-label="웨이팅 중인 가게">
+            <h3 className="listhead" style={{ fontSize: 17, marginTop: 12 }}>지금 웨이팅 중인 가게 <span className="sub" style={{ fontWeight: 400, fontSize: 15 }}>{waiting.length}</span></h3>
+            <p className="listsub" style={{ paddingTop: 0 }}>자리가 꽉 차서 줄을 서야 해요. 위의 바로 앉을 수 있는 가게부터 들러 보세요.</p>
+            {waiting.map((s) => <StoreRow key={s.storeId} s={s} pre={pre} />)}
+          </section>
         )}
         {closed.length > 0 && (
           <button className="foldbtn" onClick={() => setShowClosed(!showClosed)} aria-expanded={showClosed}>

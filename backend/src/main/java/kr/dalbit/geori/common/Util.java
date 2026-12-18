@@ -52,6 +52,22 @@ public final class Util {
     return 2 * r * Math.asin(Math.sqrt(a));
   }
 
+  /** 2026 서울 달빛야장 6곳(2026.9.14 선정). 이름, 상권 중심 좌표 */
+  static final Object[][] MOON_MARKETS = {
+    {"건대맛의거리", 37.5410, 127.0680}, {"상봉먹자골목", 37.5960, 127.0860}, {"창동역 상점가", 37.6531, 127.0477},
+    {"사당1동 먹자골목", 37.4815, 126.9790}, {"사당오락 달빛야장", 37.4745, 126.9815}, {"신사 세로수길", 37.5205, 127.0225}};
+
+  /**
+   * 달빛상품권을 쓸 수 있는 가게면 달빛야장 상권 이름, 아니면 null.
+   * 달빛상품권은 달빛야장 행정동의 서울사랑상품권 가맹점에서 17~24시에 쓴다.
+   * shortcut: 행정동 경계 대신 상권 중심 600m로 어림한다, 가게 행정동을 저장하게 되면 그걸로 바꾼다
+   */
+  public static String moonMarket(double lat, double lng, String keywords) {
+    if (keywords == null || !keywords.contains("서울사랑상품권")) return null;
+    for (Object[] m : MOON_MARKETS) if (meters(lat, lng, (double) m[1], (double) m[2]) <= 600) return (String) m[0];
+    return null;
+  }
+
   public static boolean isUuid(String s) {
     return s != null && s.matches("[0-9a-fA-F-]{36}");
   }

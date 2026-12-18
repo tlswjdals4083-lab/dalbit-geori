@@ -38,6 +38,10 @@ public final class Repos {
     List<PushSub> findByStoreId(Long storeId);
 
     Optional<PushSub> findFirstByStoreIdAndEndpoint(Long storeId, String endpoint);
+
+    List<PushSub> findByTasteIsNotNull();
+
+    Optional<PushSub> findFirstByDeviceIdAndTasteIsNotNull(String deviceId);
   }
 
   public interface StoreRepo extends JpaRepository<Store, Long> {

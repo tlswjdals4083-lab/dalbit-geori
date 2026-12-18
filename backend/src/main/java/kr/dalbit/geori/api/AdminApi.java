@@ -359,7 +359,7 @@ public class AdminApi {
         "charged", lines.stream().mapToInt(SettlementService.Line::charged).sum(),
         "perkRefund", lines.stream().mapToInt(SettlementService.Line::perkRefund).sum());
     return Map.of("feePerTeam", SettlementService.FEE_PER_TEAM, "perkPerTeam", SettlementService.PERK_PER_TEAM,
-        "lines", lines, "total", total, "howToPay", SettlementService.HOW_TO_PAY);
+        "lines", lines, "total", total, "howToPay", SettlementService.HOW_TO_PAY, "ticketClicks", e.ticketClicks == null ? 0 : e.ticketClicks);
   }
 
   @GetMapping("/events/{eventId}/settlement.csv")

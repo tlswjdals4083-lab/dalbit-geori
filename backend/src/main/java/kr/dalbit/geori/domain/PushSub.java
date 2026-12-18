@@ -20,5 +20,11 @@ public class PushSub {
   public boolean endNotified;
   /** 사장님 알림 구독이면 가게 id(eventId는 비어 있음). 손님이 자리를 맡거나 줄을 서면 알린다. */
   public Long storeId;
+  /** 취향 행사 알림이면 고른 장르와 시간대("kpop,jazz|저녁,밤|낮"). 알림을 켠 사람만 서버에 둔다 */
+  @Column(length = 200)
+  public String taste;
+  /** 이미 알린 서울 행사(제목 해시, 쉼표로). 같은 행사를 두 번 알리지 않는다 */
+  @Column(length = 4000)
+  public String seen;
   public Instant createdAt;
 }

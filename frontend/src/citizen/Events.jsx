@@ -9,6 +9,8 @@ import { FlyOnce, LocationNotice, MapRef, MeMarker } from './Area.jsx'
 import { CongestionLayer, CongestionLegend, useNearCrowd } from './Congestion.jsx'
 import { SEOUL, distM } from './geo.js'
 import { useMyLocation } from './location.js'
+import { TastePush } from './PushOptIn.jsx'
+import { eventFits, tasteStore, tasteString, tasteSummary } from './taste.js'
 
 // 행사 고르기: 참가 중인 행사를 먼저 고르면 첫 화면이 그 행사장 주변(0~2정거장)으로 맞춰진다.
 // 등록 행사는 자리 맡기까지 되고, 서울 문화행사는 주변 맛집과 인파만 볼 수 있다.
@@ -31,7 +33,13 @@ function RegCard({ e, joined, onJoin, me }) {
         <b style={{ fontSize: 16 }}>{e.name}</b>
         <span className="meta"><IconPin size={14} />{e.venue}{me ? `, 내 위치에서 ${dist(Math.round(distM(me, { lat: e.venueLat, lng: e.venueLng })))}` : ''}</span>
         <span className="small">{e.phase === 'upcoming' ? `${e.serviceDate.slice(5).replace('-', '.')} ${clock(e.scheduledStart)}~${clock(e.scheduledEnd)}` : e.ended ? `${clock(e.endedAt)}에 끝남` : `${clock(e.scheduledEnd)} 종료 예정`}{e.mode === 'simulation' || e.name.includes('(시연)') ? ', 시연' : ''}</span>
-        {e.ticketUrl && <a className="mini ticket" style={{ alignSelf: 'flex-start' }} href={e.ticketUrl} target="_blank" rel="noopener noreferrer"><IconTicket size={15} />행사 예매·안내</a>}
+        {e.ticketUrl && (
+          <>
+            <a className="mini ticket" style={{ alignSelf: 'flex-start' }} href={e.ticketUrl} target="_blank" rel="noopener noreferrer"
+              onClick={() => citizen.post(`/events/${e.eventId}/ticket-click`, {}).catch(() => {})}><IconTicket size={15} />행사 예매·안내</a>
+            <span className="small" style={{ color: 'var(--tarp-dark)' }}>예매하고 오면 끝나고 귀갓길 골목 혜택도 받아요</span>
+          </>
+        )}
       </span>
       {joined
         ? e.phase === 'upcoming'
@@ -39,6 +47,25 @@ function RegCard({ e, joined, onJoin, me }) {
           : <span className="badge good">{e.started ? '참가 중' : '고른 행사'}</span>
         : <button className="btn small" onClick={() => onJoin({ type: 'registered', eventId: e.eventId, name: e.name })}>{e.phase === 'upcoming' ? '미리 예약하기' : '이 행사에 왔어요'}</button>}
     </article>
+  )
+}
+
+function TasteBox({ taste, fitCount, onEdit }) {
+  if (!taste?.genres?.length)
+    return (
+      <div className="note row" style={{ marginBottom: 10, gap: 10 }}>
+        <span style={{ flex: 1 }}>좋아하는 행사와 시간을 알려 주면 맞는 서울 행사를 먼저 보여 드려요</span>
+        <button className="btn small" style={{ width: 'auto', padding: '0 14px', height: 40 }} onClick={onEdit}>취향 정하기</button>
+      </div>
+    )
+  return (
+    <div className="note stack" style={{ marginBottom: 10, '--gap': '8px' }}>
+      <span className="row" style={{ gap: 8 }}>
+        <span style={{ flex: 1 }}><b>내 취향</b> {tasteSummary(taste)}{fitCount != null ? `, 맞는 행사 ${fitCount}개` : ''}</span>
+        <button className="linkbtn" onClick={onEdit}>바꾸기</button>
+      </span>
+      <TastePush taste={tasteString(taste)} />
+    </div>
   )
 }
 
@@ -75,7 +102,11 @@ export default function Events() {
   const ongoing = reg.filter((e) => e.phase === 'ongoing')
   const upcoming = reg.filter((e) => e.phase === 'upcoming')
   const ended = reg.filter((e) => e.phase === 'ended')
-  const seoul = me ? [...(data?.seoul ?? [])].sort((a, b) => near(a, b)) : data?.seoul ?? []
+  const taste = tasteStore.get()
+  const fits = (e) => eventFits(e, taste)
+  // 내 취향에 맞는 행사를 먼저, 그다음 가까운 순
+  const seoul = [...(data?.seoul ?? [])].sort((a, b) => fits(b) - fits(a) || near(a, b))
+  const fitCount = seoul.filter(fits).length
   const isJoined = (e) => joined?.type === 'registered' && joined.eventId === e.eventId
   const isJoinedSeoul = (e) => joined?.type === 'seoul' && joined.title === e.title
 
@@ -133,6 +164,7 @@ export default function Events() {
           <CongestionLegend data={{ zones: crowd, source: '내 주변, 서울시 실시간 도시데이터' }} />
           <LocationNotice status={loc.status} accuracy={loc.accuracy} onRetry={loc.retry} />
         </div>
+        <TasteBox taste={taste} fitCount={data ? fitCount : null} onEdit={() => nav('/taste')} />
         <input className="field strong" type="search" aria-label="행사 검색" placeholder="행사 이름이나 장소로 찾기" value={q} onChange={(e) => setQ(e.target.value)} maxLength={40} />
       </div>
       <main>
@@ -151,7 +183,7 @@ export default function Events() {
         {seoul.length > 0 && (
           <>
             <h2 className="listhead" style={{ marginTop: 12 }}>서울 행사</h2>
-            <p className="listsub" style={{ paddingTop: 0 }}>주변 맛집과 인파를 볼 수 있어요. 자리 맡기는 위의 행사에서 돼요.</p>
+            <p className="listsub" style={{ paddingTop: 0 }}>{fitCount > 0 ? `내 취향에 맞는 ${fitCount}개를 먼저 보여 드려요. ` : ''}주변 맛집과 인파를 볼 수 있어요. 자리 맡기는 위의 행사에서 돼요.</p>
           </>
         )}
         {seoul.map((e, i) => (
@@ -159,6 +191,7 @@ export default function Events() {
             {e.image ? <img src={e.image} alt="" className="eventimg" loading="lazy" /> : <span className="eventimg" />}
             <span className="stack" style={{ '--gap': '5px', flex: 1, minWidth: 0 }}>
               <span className="row" style={{ justifyContent: 'flex-start', gap: 6, flexWrap: 'wrap' }}>
+                {fits(e) && <span className="badge taste">내 취향</span>}
                 {e.big && <span className="badge sig">대형</span>}
                 {e.ongoing && <span className="badge open">진행 중</span>}
                 <span className="small sub">{e.category}</span>

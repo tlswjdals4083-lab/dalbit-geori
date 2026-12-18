@@ -9,6 +9,7 @@ export const CATEGORIES = ['한식', '고깃집', '닭갈비', '술집', '호프
 export const KEYWORD_GROUPS = [
   { title: '분위기', one: true, items: ['조용한', '활기찬'] },
   { title: '음악', items: ['7080 음악', '재즈', '요즘 K-pop'] },
+  { title: '자리', items: ['야장'] },
   { title: '받는 지역화폐', items: ['서울사랑상품권'] },
 ]
 export const KEYWORDS = KEYWORD_GROUPS.flatMap((g) => g.items)

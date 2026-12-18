@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { storeFits, tasteStore } from './taste.js'
 import { IconGift, IconPin, Thumb } from '../icons.jsx'
 import { ReserveBox } from './PreBook.jsx'
 
@@ -81,6 +82,8 @@ export function StoreRow({ s, pre }) {
           <b style={{ fontSize: 17 }}>{s.name}</b>
           <Stars rating={s.rating} count={s.reviewCount} />
           {s.goodPrice && <span className="badge good">착한가격</span>}
+          {s.moonMarket && <span className="badge moon">달빛상품권</span>}
+          {storeFits(s, tasteStore.get()) && <span className="badge taste">내 취향</span>}
         </span>
         <span className="meta"><IconPin size={15} />{s.where.replace('내리는 역 ', '')}에서 {s.walkMin}분</span>
         <Keywords list={s.keywords} sig={s.signatureMenu} />

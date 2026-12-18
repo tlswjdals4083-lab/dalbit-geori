@@ -130,6 +130,12 @@ export function SettlementCard({ id }) {
           )}
         </tbody>
       </table></div>
+      {s?.lines.length > 0 && (
+        <p className="small"><b>자치구 성과 계약(가정)</b> 방문 확인 {s.total.visits}팀 × 2,000원 = {won(s.total.visits * 2000)}. 효과가 확인된 만큼만 내고, 자치구마다 1년에 2,000만 원까지예요.</p>
+      )}
+      {s?.ticketClicks > 0 && (
+        <p className="small"><b>예매 연결</b> 앱에서 이 행사 예매 페이지로 {s.ticketClicks}번 넘어갔어요. 구단·예매처에 보여 줄 송객 실적이에요(누가 눌렀는지는 남기지 않아요).</p>
+      )}
       {s?.howToPay && <p className="small sub">{s.howToPay}</p>}
     </section>
   )

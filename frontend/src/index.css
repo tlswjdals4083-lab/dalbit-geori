@@ -227,6 +227,7 @@ details[open] summary::after { content: ' 접기'; }
 .livestrip .livecong { margin-left: auto; font-weight: 600; color: var(--navy); }
 .livealert { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: #FEF3C7; color: #92400E; }
 .badge.good { background: #E7F4EC; color: #1F7A45; }
+.badge.moon { background: #EDE7F6; color: #5B3B8C; }
 .okline { color: #1F7A45; }
 .warnline { color: var(--tarp-dark); }
 .eventrow { display: flex; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
@@ -288,3 +289,5 @@ a.mini { display: inline-flex; align-items: center; text-decoration: none; color
 .aitable th, .aitable td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .aitable th:first-child, .aitable td:first-child { text-align: left; }
 .aitable thead th { color: var(--sub); font-weight: 600; }
+.badge.taste { background: #FFF1E6; color: var(--tarp-dark); border: 1px solid var(--tarp); }
+.chiptab.mine:not(.on) { background: #FFF1E6; color: var(--tarp-dark); font-weight: 600; }

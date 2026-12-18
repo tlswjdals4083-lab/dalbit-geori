@@ -49,6 +49,14 @@ public class EventService {
     return events.findAll();
   }
 
+  /** 예매 페이지로 넘어간 횟수 하나 더하기. shortcut: 기기마다 거르지 않는다, 실적으로 돈을 받게 되면 기기·하루 단위로 한 번만 센다 */
+  @org.springframework.transaction.annotation.Transactional
+  public void ticketClick(Long id) {
+    Event e = get(id);
+    e.ticketClicks = (e.ticketClicks == null ? 0 : e.ticketClicks) + 1;
+    events.save(e);
+  }
+
   public Event get(Long id) {
     return events.findById(id)
         .orElseThrow(() -> ApiException.notFound("EVENT_NOT_FOUND", "행사를 찾을 수 없어요"));

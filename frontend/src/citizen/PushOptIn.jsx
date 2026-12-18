@@ -15,6 +15,11 @@ function keyBytes(b64) {
 const sameKey = (buf, bytes) => !!buf && buf.byteLength === bytes.length && new Uint8Array(buf).every((v, i) => v === bytes[i])
 
 async function subscribe(eventId) {
+  await citizen.put(`/events/${eventId}/push`, await pushKeys())
+}
+
+/** 이 브라우저의 푸시 구독(서버 키가 바뀌었으면 다시 만든다) */
+async function pushKeys() {
   const reg = await navigator.serviceWorker.ready
   const { publicKey } = await citizen.get('/push/key')
   const key = keyBytes(publicKey)
@@ -25,7 +30,44 @@ async function subscribe(eventId) {
   }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
   const j = sub.toJSON()
-  await citizen.put(`/events/${eventId}/push`, { endpoint: j.endpoint, keys: j.keys })
+  return { endpoint: j.endpoint, keys: j.keys }
+}
+
+const TASTE_ON = 'dalbit.tastePush'
+
+/** 취향 행사 알림: 고른 장르·시간대에 맞는 서울 행사가 새로 올라오면 알린다. 장르·시간대만 서버로 보낸다 */
+export function TastePush({ taste }) {
+  const [on, setOn] = useState(() => localStorage.getItem(TASTE_ON) === taste)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  useEffect(() => setOn(localStorage.getItem(TASTE_ON) === taste), [taste])
+  if (!supported()) return ios() && !standalone() ? <p className="small sub">홈 화면에 추가해서 열면 취향 행사 알림을 받을 수 있어요</p> : null
+  async function turnOn() {
+    setBusy(true)
+    setMsg(null)
+    try {
+      if ((await Notification.requestPermission()) !== 'granted') return setMsg('브라우저 설정에서 이 사이트의 알림을 켜 주세요')
+      await citizen.put('/taste/push', { ...(await pushKeys()), taste })
+      localStorage.setItem(TASTE_ON, taste)
+      setOn(true)
+    } catch {
+      setMsg('알림을 켜지 못했어요. 잠시 뒤 다시 눌러 주세요')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function turnOff() {
+    await citizen.del('/taste/push').catch(() => {})
+    localStorage.removeItem(TASTE_ON)
+    setOn(false)
+  }
+  if (on) return <p className="small sub">취향에 맞는 서울 행사가 올라오면 알려 드려요. <button className="linkbtn" onClick={turnOff}>알림 끄기</button></p>
+  return (
+    <div className="stack" style={{ '--gap': '4px' }}>
+      <button className="btn ghost small" style={{ width: '100%' }} onClick={turnOn} disabled={busy}>{busy ? '알림 켜는 중' : '취향 맞는 행사가 올라오면 알림 받기'}</button>
+      {msg && <p className="small sub">{msg}</p>}
+    </div>
+  )
 }
 
 /** text: 무엇을 알려 주는지(버튼 문구) */

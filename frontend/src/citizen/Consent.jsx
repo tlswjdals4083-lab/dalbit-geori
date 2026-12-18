@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { citizen, joinedStore, role } from '../api.js'
 import { IconBack } from '../icons.jsx'
 import { Phone } from '../event.jsx'
+import { tasteStore } from './taste.js'
 
 // C0 처음 동의 (F-C15). 회원가입 없이 항목별로 동의를 받는다.
 export default function Consent() {
@@ -20,7 +21,8 @@ export default function Consent() {
           { docType: 'citizen_station_stats', agreed: stats },
         ],
       })
-      nav(joinedStore.get() ? '/home' : '/events', { replace: true }) // 참가 행사를 아직 안 골랐으면 행사 고르기부터
+      // 취향을 아직 안 정했으면 취향부터, 참가 행사를 아직 안 골랐으면 행사 고르기부터
+      nav(!tasteStore.get() ? '/taste' : joinedStore.get() ? '/home' : '/events', { replace: true })
     } catch (e) {
       setError(e.message)
     }

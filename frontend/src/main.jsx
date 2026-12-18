@@ -8,6 +8,7 @@ import { EventProvider } from './event.jsx'
 import Start from './citizen/Start.jsx'
 import Consent from './citizen/Consent.jsx'
 import Privacy from './citizen/Privacy.jsx'
+import Taste from './citizen/Taste.jsx'
 import PickDest from './citizen/PickDest.jsx'
 import Home from './citizen/Home.jsx'
 import Mine from './citizen/Mine.jsx'
@@ -58,6 +59,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/" element={<Start />} />
           <Route path="/consent" element={<Consent />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/taste" element={<Taste />} />
           <Route path="/pick" element={<PickDest />} />
           <Route path="/route/:stationId" element={<Navigate to="/pick" replace />} />
           <Route path="/home" element={<Home />} />

@@ -70,6 +70,7 @@ export default function StoreDetail() {
             <li><IconPin size={18} />{s.where}</li>
             <li><IconWon size={18} />1인 평균 {won(s.avgPrice)}</li>
             {s.keywords?.includes('서울사랑상품권') && <li><IconGift size={18} />서울사랑상품권으로 계산할 수 있어요(가게에서 결제)</li>}
+            {s.moonMarket && <li><IconGift size={18} /><b>달빛야장 {s.moonMarket} 상권이라 달빛상품권도 써요(오후 5시~자정)</b></li>}
             <li><IconClock size={18} />{s.stayNote?.startsWith('집 근처') ? `집 근처라 막차 걱정 없음, 라스트오더 ${clock(s.lastOrder)}` : s.stayUntil ? `${clock(s.stayUntil)}까지 있어도 막차 탑승` : `라스트오더 ${clock(s.lastOrder)}`}</li>
           </ul>
           <WaitTipLine t={s.waitTip} big />

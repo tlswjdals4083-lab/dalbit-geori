@@ -20,6 +20,8 @@ public class Event {
   public String originCityArea;
   /** 행사 자체의 예매·안내 페이지(없으면 버튼을 안 보인다) */
   public String ticketUrl;
+  /** 앱에서 예매 페이지로 넘어간 횟수(누가 눌렀는지는 남기지 않는다). 구단·예매처에 보여 줄 송객 실적 */
+  public Integer ticketClicks;
   /** 행사 시작. 실시간 행사는 행정 화면에서 시작·종료를 정한다. */
   public LocalDateTime scheduledStart;
   public LocalDateTime scheduledEnd;
