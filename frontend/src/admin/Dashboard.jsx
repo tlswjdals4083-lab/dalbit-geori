@@ -6,7 +6,7 @@ import { useEvent } from '../event.jsx'
 import AdminLayout from './AdminLayout.jsx'
 import { clock } from '../citizen/parts.jsx'
 import { meters } from '../citizen/RouteMap.jsx'
-import { AiReportCard, EndCheckCard, ExperimentCard, OpsCard, PreBookCard, SchedulePanel, SettlementCard } from './EventPanels.jsx'
+import { AiReportCard, EndCheckCard, PocCard, ExperimentCard, OpsCard, PreBookCard, SchedulePanel, SettlementCard } from './EventPanels.jsx'
 
 const REPLY = { accept: '받음', decline: '쉼' }
 const END_SOURCE = { manual: '직접 표시', schedule: '예정 시각', scenario: '시연 시나리오' }
@@ -196,6 +196,7 @@ export default function Dashboard() {
           <PreBookCard id={id} />
         </div>
         <div style={{ flex: '1 1 420px', minWidth: 0 }} className="stack">
+          <PocCard id={id} />
           <AiReportCard id={id} />
           <EndCheckCard id={id} />
           {full && <OpsCard />}

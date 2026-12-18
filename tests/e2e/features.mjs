@@ -137,4 +137,10 @@ assert.equal((await fails(() => ai('POST', '/merchant/ai/chat', { messages: [] }
 step(`AI 대화: ${chat.text ? '답 받음' : chat.aiError ? 'AI 실패' : '키 없음'}, 빈 질문 막힘`)
 step(`구청 AI 보고서: ${rep.text ? '초안 받음' : rep.aiError ? 'AI 실패' : '키 없음'}`)
 
+// 9. 시범 운영 성공 기준: 숫자 하나와 보조 지표 둘, 상태는 정해진 값만
+const poc = await ad('GET', `/admin/events/${DDP}/poc`)
+const states = ['ok', 'miss', 'wait', 'base']
+assert.ok(poc.main?.label && states.includes(poc.main.state) && poc.support.length === 2 && poc.support.every((k) => states.includes(k.state)))
+step(`성공 기준 카드: ${poc.main.value} (${poc.main.state}), ${poc.support.map((k) => k.value).join(', ')}`)
+
 console.log('ALL OK')

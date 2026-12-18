@@ -174,6 +174,48 @@ public class AdminApi {
         "stations", st.stream().map(s -> Map.of("line", s.line, "station", s.station, "ratio", s.ratio, "blocked", s.blocked)).toList());
   }
 
+  /** 시범 운영 성공 기준: 숫자 하나(가장 붐빈 역 배수가 같은 행사장 지난 행사보다 낮은가)와 보조 지표 둘 */
+  public static final int POC_REACH_PCT = 20, POC_SPREAD_PCT = 30;
+
+  @GetMapping("/events/{eventId}/poc")
+  public Map<String, Object> poc(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable Long eventId) {
+    view(auth);
+    Event e = events.get(eventId);
+    List<StationStat> st = stats.findByEventIdOrderByRatioDesc(e.id);
+    Double now = st.isEmpty() ? null : st.get(0).ratio;
+    // 같은 행사장의 지난 행사 중 가장 최근 것과 비교(앱이 없던 때의 기준)
+    Event prev = eventRepo.findAll().stream()
+        .filter(o -> !o.id.equals(e.id) && Objects.equals(o.venueName, e.venueName) && o.serviceDate.isBefore(e.serviceDate)
+            && !stats.findByEventIdOrderByRatioDesc(o.id).isEmpty())
+        .max(Comparator.comparing((Event o) -> o.serviceDate)).orElse(null);
+    Double before = prev == null ? null : stats.findByEventIdOrderByRatioDesc(prev.id).get(0).ratio;
+    String crowdState = now == null ? "wait" : before == null ? "base" : now < before ? "ok" : "miss";
+    Map<String, Object> main = poc("행사 직후 가장 붐빈 역 승차 배수", now == null ? "집계 중" : now + "배",
+        before == null ? "같은 행사장 지난 행사보다 낮게" : "지난 행사(" + prev.serviceDate + ") " + before + "배보다 낮게",
+        crowdState, before == null ? "비교할 지난 행사가 없어 이번 값이 다음 행사의 기준이 돼요" : "직전 같은 요일 평균 대비 배수");
+
+    long subscribers = trips.countByEventId(e.id);
+    long reached = acts.visitorsWithTrip(e.id);
+    Integer reachPct = subscribers == 0 ? null : (int) Math.round(reached * 100.0 / subscribers);
+    Map<String, Object> reach = poc("알림 받은 사람 중 골목까지 간 비율", reachPct == null ? "집계 중" : reachPct + "%", POC_REACH_PCT + "% 이상",
+        reachPct == null ? "wait" : reachPct >= POC_REACH_PCT ? "ok" : "miss", "방문 확인 " + reached + "명 / 알림 " + subscribers + "명");
+
+    long all = 0, far = 0;
+    for (Store s : stores.findAll()) {
+      long v = acts.countByEventIdAndStoreIdAndType(e.id, s.id, "visit");
+      all += v;
+      if (Util.meters(e.venueLat, e.venueLng, s.lat, s.lng) >= 1500) far += v;
+    }
+    Integer spreadPct = all == 0 ? null : (int) Math.round(far * 100.0 / all);
+    Map<String, Object> spread = poc("행사장 밖 귀갓길 가게로 나눠 간 비율", spreadPct == null ? "집계 중" : spreadPct + "%", POC_SPREAD_PCT + "% 이상",
+        spreadPct == null ? "wait" : spreadPct >= POC_SPREAD_PCT ? "ok" : "miss", "행사장 1.5km 밖 방문 " + far + "팀 / 전체 " + all + "팀");
+    return Map.of("main", main, "support", List.of(reach, spread));
+  }
+
+  static Map<String, Object> poc(String label, String value, String target, String state, String note) {
+    return Map.of("label", label, "value", value, "target", target, "state", state, "note", note);
+  }
+
   /** 행사장 지금 혼잡(실시간 도시데이터) */
   Map<String, Object> crowdKpi(Event e) {
     Map<String, Object> c = seoul.city(e.cityArea);

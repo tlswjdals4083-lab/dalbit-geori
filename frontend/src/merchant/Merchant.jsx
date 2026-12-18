@@ -142,6 +142,7 @@ function Agree({ api, me, onDone }) {
         <p className="small sub" style={{ fontSize: 14 }}>손님을 보내 드리기 전에 약관과 정보 이용에 동의해 주세요. 한 번만 하면 돼요.</p>
       </header>
       <main className="pad stack" style={{ '--gap': '16px' }}>
+        <FeePromise />
         <label className="check" style={{ paddingBottom: 14, borderBottom: '1.5px solid var(--ink)', fontSize: 17, fontWeight: 700 }}>
           <input type="checkbox" checked={terms && info} onChange={(e) => { setTerms(e.target.checked); setInfo(e.target.checked) }} />모두 동의
         </label>
@@ -152,7 +153,7 @@ function Agree({ api, me, onDone }) {
           </div>
           {showTerms && (
             <ol className="small sub terms">
-              <li>달빛거리는 행사가 끝난 뒤 빈자리가 있는 가게를 손님께 알려 주는 서비스예요. 수수료는 손님이 처음 다녀간 행사는 무료, 그다음 행사부터 QR로 방문이 확인된 손님 1팀당 1,000원이에요. 손님이 안 오면 0원이에요.</li>
+              <li>달빛거리는 행사가 끝난 뒤 빈자리가 있는 가게를 손님께 알려 주는 서비스예요. 수수료는 손님이 처음 다녀간 행사는 무료, 그다음 행사부터 QR로 방문이 확인된 손님 1팀당 1,000원이에요. 손님이 안 오면 0원이에요. 월 이용료·기기값·위약금은 없고, 요금을 바꿀 때는 30일 전에 알리며 동의하지 않으면 위약금 없이 그만둘 수 있어요.</li>
               <li>사장님이 정한 빈 테이블 수와 미리 맡기 수까지만 손님을 보내요. 꽉 차면 "지금 꽉 찼어요"로 언제든 멈출 수 있어요.</li>
               <li>혜택은 사장님이 직접 정하고, 손님이 앱 화면을 보여 주면 제공해 주세요. 술을 무제한·무료로 주는 혜택은 올릴 수 없어요.</li>
               <li>사실과 다른 혜택이나 가게 정보는 구청이 숨기거나 참여를 멈출 수 있어요.</li>
@@ -268,6 +269,25 @@ export function Stepper({ value, min, max, onChange, label }) {
       <span>{value}</span>
       <button aria-label={`${label} 하나 더하기`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
     </div>
+  )
+}
+
+/** 요금 약속: 처음 동의할 때와 행사 날 화면에서 늘 같은 문장으로 보여 준다 */
+function FeePromise({ compact = false }) {
+  const items = [
+    ['월 이용료·기기값·설치비·위약금', '0원'],
+    ['QR로 방문이 확인된 손님', '1팀당 1,000원'],
+    ['손님이 안 오면', '0원'],
+    ['손님이 처음 다녀간 행사', '무료'],
+  ]
+  return (
+    <section className="note stack" style={{ '--gap': '6px', marginTop: compact ? 12 : 0 }} aria-label="요금 약속">
+      <b style={{ fontSize: 15 }}>달빛거리 요금 약속</b>
+      {items.map(([k, v]) => (
+        <span key={k} className="row small" style={{ gap: 8 }}><span>{k}</span><b>{v}</b></span>
+      ))}
+      <span className="small sub">요금을 바꿀 때는 30일 전에 먼저 알려 드리고, 바뀐 요금에 동의하지 않으면 위약금 없이 그만둘 수 있어요.</span>
+    </section>
   )
 }
 
@@ -483,6 +503,7 @@ function Live({ api, onChangeReply, onSetup, onBookings }) {
             {live.settlement.perkTeams > 0 ? `. 분산 혜택 ${live.settlement.perkTeams}팀은 자치구가 보전해요` : ''}
           </p>
         )}
+        <FeePromise compact />
         <div className="linkrow" style={{ marginTop: 12 }}>
           <button className="linkbtn" onClick={onChangeReply}>오늘 받기 설정 바꾸기</button>
           <button className="linkbtn" onClick={onSetup}>가게 정보 고치기(사진·메뉴·위치)</button>

@@ -242,3 +242,31 @@ export function AiReportCard({ id }) {
     </section>
   )
 }
+
+const POC_STATE = { ok: ['달성', 'okline'], miss: ['아직 못 미침', 'warnline'], wait: ['집계 중', 'sub'], base: ['기준 만드는 중', 'sub'] }
+
+/** 시범 운영(PoC) 성공 기준: 숫자 하나로 판단하고, 보조 지표 둘을 함께 본다 */
+export function PocCard({ id }) {
+  const [p] = usePoll(() => (id ? admin.get(`/events/${id}/poc`) : Promise.resolve(null)), 30000, [id])
+  if (!p) return null
+  const Row = ({ k, big }) => (
+    <div className="row divider" style={{ padding: '10px 0', alignItems: 'flex-start' }}>
+      <span className="stack" style={{ '--gap': '2px' }}>
+        <span style={{ fontWeight: 700, fontSize: big ? 16 : 14 }}>{k.label}</span>
+        <span className="small sub">목표: {k.target} · {k.note}</span>
+      </span>
+      <span className="stack" style={{ '--gap': '2px', alignItems: 'flex-end', textAlign: 'right' }}>
+        <b style={{ fontSize: big ? 24 : 18 }}>{k.value}</b>
+        {k.state !== 'wait' && <span className={'small ' + POC_STATE[k.state][1]}>{POC_STATE[k.state][0]}</span>}
+      </span>
+    </div>
+  )
+  return (
+    <section className="stack" style={{ '--gap': '4px' }}>
+      <h2 style={{ fontSize: 18 }}>시범 운영 성공 기준</h2>
+      <p className="small sub">숫자 하나로 판단해요. 행사 직후 가장 붐빈 역이 같은 행사장 지난 행사보다 덜 붐비면 성공이에요.</p>
+      <Row k={p.main} big />
+      {p.support.map((k) => <Row key={k.label} k={k} />)}
+    </section>
+  )
+}
